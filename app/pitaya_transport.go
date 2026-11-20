@@ -11,11 +11,11 @@ import (
 	"github.com/haihhhhh/ht_server_frame/errorcode"
 	"github.com/haihhhhh/ht_server_frame/internal/discovery"
 	"github.com/haihhhhh/ht_server_frame/internal/wsacceptor"
+	"github.com/haihhhhh/ht_server_frame/observability"
 	"github.com/haihhhhh/ht_server_frame/protocol/pitayawire"
 	pitaya "github.com/topfreegames/pitaya/v2"
 	"github.com/topfreegames/pitaya/v2/component"
 	"github.com/topfreegames/pitaya/v2/config"
-	logruslogger "github.com/topfreegames/pitaya/v2/logger/logrus"
 	"github.com/topfreegames/pitaya/v2/serialize"
 )
 
@@ -28,8 +28,7 @@ func (transportModule *pitayaTransport) Init(context.Context) error {
 		return errors.New("app: Pitaya already started in this process")
 	}
 	application := transportModule.application
-	// 官方默认 Debug 会记录原始请求；使用公开接口切换到默认 Info 日志器。
-	pitaya.SetLogger(logruslogger.New())
+	observability.UsePitayaLogger()
 	pitayaConfig := config.NewDefaultPitayaConfig()
 	pitayaConfig.SerializerType = uint16(serialize.PROTOBUF)
 	pitayaConfig.Handler.Messages.Compression = false

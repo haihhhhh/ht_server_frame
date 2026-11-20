@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/topfreegames/pitaya/v2/acceptor"
-	"github.com/topfreegames/pitaya/v2/logger"
 )
 
 // sendQueue 统一限制响应、推送和控制包；只由一个写协程接触底层写接口。
@@ -44,7 +43,7 @@ func (q *sendQueue) Write(data []byte) (int, error) {
 	}
 	if q.count >= q.cfg.MaxPendingMessages || int64(len(data)) > q.cfg.MaxPendingBytes-q.bytes {
 		q.mu.Unlock()
-		logger.Log.Warn("关闭连接：待发条数或字节超过上限")
+		slog.Warn("关闭连接：待发条数或字节超过上限", "component", "send_queue")
 		_ = q.Close()
 		return 0, *q.cfg.SlowConnectionError
 	}
@@ -113,7 +112,7 @@ func (q *sendQueue) writeLoop() {
 				return
 			}
 			if err != nil {
-				logger.Log.Warn("关闭连接：网络写入失败或超时；未送达消息不自动重发")
+				slog.Warn("关闭连接：网络写入失败或超时；未送达消息不自动重发", "component", "send_queue")
 				return
 			}
 		}
