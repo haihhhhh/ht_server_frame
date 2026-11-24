@@ -6,6 +6,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"log/slog"
 	"os"
 	"time"
 
@@ -58,7 +59,7 @@ func run() error {
 				return err
 			}
 		}
-		fmt.Println("TEST AUTH: 假账户 alice；NATS 环境内服务互信，后端检查业务身份")
+		slog.Info("集群示例已开启测试账号认证", "role", *role)
 	}
 	p, err := app.NewPool(a, "echo", 2, 16, 64*1024)
 	if err != nil {
@@ -105,6 +106,7 @@ func run() error {
 	if err = a.Start(context.Background()); err != nil {
 		return err
 	}
+	// 联调脚本从标准输出读取就绪标记、监听地址和停止标记。
 	fmt.Printf("READY %s %s\n", *role, a.Address())
 	input := make(chan struct{})
 	go func() {
@@ -131,7 +133,7 @@ func run() error {
 }
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		slog.Error("集群示例退出", "error", err)
 		os.Exit(1)
 	}
 }

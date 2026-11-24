@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -65,7 +66,7 @@ func installTools(tools toolPaths, goBin, source string, offline bool) error {
 	if err := checkVersion(tools.plugin, pluginVersionOutput); err != nil {
 		return err
 	}
-	fmt.Printf("工具已就绪：protoc %s / %s\n", protocVersion, pluginVersionOutput)
+	slog.Info("协议生成工具已就绪", "protoc", protocVersion, "plugin", pluginVersionOutput)
 	return nil
 }
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -91,6 +92,6 @@ func generateProtocol(tools toolPaths, options generationOptions) error {
 			return err
 		}
 	}
-	fmt.Printf("协议与编号目录已生成到 %s；产物不入库，请提交协议定义和工具变更。\n", destination)
+	slog.Info("协议与编号目录已生成", "output", destination)
 	return nil
 }
