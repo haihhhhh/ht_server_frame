@@ -10,32 +10,29 @@ import (
 	"github.com/haihhhhh/ht_server_frame/internal/discovery"
 )
 
-// LocalClusterConfig 配置原生集群；NATS 支持逗号分隔地址、URL 用户名密码及系统信任 TLS。
-type LocalClusterConfig struct {
+// ClusterConfig 设置 Pitaya 集群的节点角色、NATS 地址及 etcd 服务发现配置。
+type ClusterConfig struct {
 	Frontend bool
 	NATS     string
 	Etcd     string
 	Prefix   string
 }
 
-func NewLocalCluster(cfg Config, clusterCfg LocalClusterConfig, modules ...host.Entry) (*App, error) {
-	if !clusterconfig.ValidLocalEndpoints(clusterCfg.NATS, clusterCfg.Etcd) || !validName(clusterCfg.Prefix) {
-		return nil, errors.New("app: invalid local cluster configuration")
-	}
-	if clusterCfg.Frontend && !clusterconfig.IsLoopbackListener(cfg.Address) {
-		return nil, errors.New("app: local cluster requires loopback listener")
-	}
-	return newApp(cfg, &clusterCfg, modules...)
-}
-
-// NewPrivateCluster 用于可信内网；NATS 认证与 TLS 使用原生连接配置。
-// 只接受回环/私有 IP；NATS、etcd 的访问隔离由部署方保证，禁止直接开放公网。
-func NewPrivateCluster(cfg Config, clusterCfg LocalClusterConfig, modules ...host.Entry) (*App, error) {
-	if err := clusterconfig.ValidatePrivateEndpoints(clusterCfg.NATS, clusterCfg.Etcd); err != nil {
-		return nil, err
+// Validate 在建立连接前检查集群地址与服务发现前缀。
+func (clusterCfg ClusterConfig) Validate() error {
+	if err := clusterconfig.ValidateEndpoints(clusterCfg.NATS, clusterCfg.Etcd); err != nil {
+		return err
 	}
 	if !validName(clusterCfg.Prefix) {
-		return nil, errors.New("app: invalid cluster prefix")
+		return errors.New("app: invalid cluster prefix")
+	}
+	return nil
+}
+
+// NewCluster 创建集群节点。网关按 cfg.Address 监听客户端，NATS 和 etcd 地址须为回环或私网 IP。
+func NewCluster(cfg Config, clusterCfg ClusterConfig, modules ...host.Entry) (*App, error) {
+	if err := clusterCfg.Validate(); err != nil {
+		return nil, err
 	}
 	return newApp(cfg, &clusterCfg, modules...)
 }

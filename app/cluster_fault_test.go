@@ -95,7 +95,11 @@ func TestRPCFaultChild(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Address = ""
 	cfg.ServerType = role
-	a, err := NewLocalCluster(cfg, LocalClusterConfig{NATS: "nats://127.0.0.1:14222", Etcd: "http://127.0.0.1:12379", Prefix: os.Getenv("HT_FAULT_PREFIX")})
+	a, err := NewCluster(cfg, ClusterConfig{
+		NATS:   "nats://127.0.0.1:14222",
+		Etcd:   "http://127.0.0.1:12379",
+		Prefix: os.Getenv("HT_FAULT_PREFIX"),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

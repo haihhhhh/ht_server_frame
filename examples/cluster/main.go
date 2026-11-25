@@ -20,30 +20,30 @@ func run() error {
 	cfg := app.DefaultConfig()
 	role := flag.String("role", "gateway", "gateway 或 backend")
 	testAuth := flag.Bool("test-auth", false, "启用假认证；服务连接认证由 NATS 负责")
-	flag.StringVar(&cfg.Address, "addr", cfg.Address, "网关回环监听地址")
-	cc := app.LocalClusterConfig{
+	flag.StringVar(&cfg.Address, "addr", cfg.Address, "网关监听地址")
+	clusterConfig := app.ClusterConfig{
 		NATS:   "nats://127.0.0.1:14222",
 		Etcd:   "http://127.0.0.1:12379",
 		Prefix: "ht_local_example",
 	}
-	flag.StringVar(&cc.NATS, "nats", cc.NATS, "本机 NATS 地址")
-	flag.StringVar(&cc.Etcd, "etcd", cc.Etcd, "本机 etcd 地址")
-	flag.StringVar(&cc.Prefix, "prefix", cc.Prefix, "发现命名空间")
+	flag.StringVar(&clusterConfig.NATS, "nats", clusterConfig.NATS, "NATS 地址")
+	flag.StringVar(&clusterConfig.Etcd, "etcd", clusterConfig.Etcd, "etcd 地址")
+	flag.StringVar(&clusterConfig.Prefix, "prefix", clusterConfig.Prefix, "发现命名空间")
 	flag.Parse()
 	if *role != "gateway" && *role != "backend" {
 		return fmt.Errorf("role 必须为 gateway 或 backend")
 	}
-	cc.Frontend = *role == "gateway"
+	clusterConfig.Frontend = *role == "gateway"
 	cfg.ServerType = *role
-	if !cc.Frontend {
+	if !clusterConfig.Frontend {
 		cfg.Address = ""
 	}
-	a, err := app.NewLocalCluster(cfg, cc)
+	a, err := app.NewCluster(cfg, clusterConfig)
 	if err != nil {
 		return err
 	}
 	if *testAuth {
-		if cc.Frontend {
+		if clusterConfig.Frontend {
 			if err = a.ConfigureAuthentication(access.Options{
 				Scope:              access.ScopeLocal,
 				Policy:             access.ReplaceOld,
@@ -65,7 +65,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if *testAuth && cc.Frontend {
+	if *testAuth && clusterConfig.Frontend {
 		_, err = app.RegisterPool(a, "login", p, func(ctx context.Context, q *wrappers.StringValue) (*wrappers.StringValue, error) {
 			id, err := a.Login(ctx, q.Value)
 			if err != nil {
@@ -81,7 +81,7 @@ func run() error {
 		if len(q.Value) > 1024 {
 			return nil, execution.ErrInvalid
 		}
-		if cc.Frontend {
+		if clusterConfig.Frontend {
 			reply := new(wrappers.StringValue)
 			if err := a.RPC(ctx, "backend.echo.handle", reply, q); err != nil {
 				return nil, err

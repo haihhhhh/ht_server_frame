@@ -41,7 +41,7 @@ type App struct {
 	ready             chan struct{}
 	done              chan struct{}
 	started           bool
-	cluster           *LocalClusterConfig
+	cluster           *ClusterConfig
 	sessions          *access.Manager
 	disconnectWorkers int
 	sessionPool       session.SessionPool
@@ -53,7 +53,7 @@ func NewStandalone(cfg Config, modules ...host.Entry) (*App, error) {
 }
 
 // 单机和集群前端监听客户端连接，集群后端只接受内部调用。
-func newApp(cfg Config, cluster *LocalClusterConfig, modules ...host.Entry) (*App, error) {
+func newApp(cfg Config, cluster *ClusterConfig, modules ...host.Entry) (*App, error) {
 	if err := cfg.prepare(cluster == nil || cluster.Frontend); err != nil {
 		return nil, err
 	}
