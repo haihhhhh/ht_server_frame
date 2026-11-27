@@ -10,11 +10,11 @@ import (
 )
 
 // Login 验证凭据并绑定当前连接。慢认证期间连接可能已关闭，绑定前后都要查原生连接池。
-func Login(ctx context.Context, manager *access.Manager, pool session.SessionPool, client session.Session, credential string) (access.Identity, error) {
+func Login(ctx context.Context, manager *access.Manager, pool session.SessionPool, client session.Session, verify access.Verifier) (access.Identity, error) {
 	if client == nil || !client.GetIsFrontend() {
 		return access.Identity{}, access.ErrUnauthenticated
 	}
-	id, err := manager.AuthenticateAndBind(ctx, client.ID(), credential, func(uid string) error {
+	id, err := manager.AuthenticateAndBind(ctx, client.ID(), verify, func(uid string) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}

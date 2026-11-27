@@ -4,7 +4,7 @@
 
 | 调用场景 | 用法 |
 | --- | --- |
-| 客户端首次登录 | 网关用 `ConfigureAuthentication` 设置验证器，再调用 `App.Login` 绑定账号。登录前的认证 RPC 可以没有玩家身份。 |
+| 客户端首次登录 | 网关调用 `App.Login(ctx, verify)`，由验证函数使用当前登录请求向账号服务认证。框架取得可信 UID 后绑定连接。登录前的认证 RPC 可以没有玩家身份。 |
 | 已登录连接调用 | 前端使用 `app.Call(..., true, ...)` 或受 `RequireSession()` 保护的入口。出站 `App.RPC`、`RPCTo` 从当前上下文传递可信业务身份和调用期限。 |
 | 普通内部调用 | 需要玩家身份的 Remote 通过 `app.CallRemote(..., false, ...)` 或受保护的后端 Endpoint 读取身份；项目还要核对请求目标、归属与当前连接。 |
 | 下线通知 | 登录换绑中用 `RPCSessionClosed`；后台断线队列用 `RPCQueuedSessionClosed`。两者都发送给明确的目标节点。接收方使用 `CallRemote(..., true, ...)` 或 `RequireSessionClosed()`，再检查通知中的绑定。 |

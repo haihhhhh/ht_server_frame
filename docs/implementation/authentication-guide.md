@@ -1,8 +1,8 @@
 # 登录与当前连接
 
-网关启动前调用 `App.ConfigureAuthentication(access.Options)`，设置 `ScopeLocal`、重复登录策略、容量、凭据长度上限及 `Verify` 函数。验证器根据项目账号系统返回可信 UID。框架同时支持 `RejectNew` 和 `ReplaceOld`；模板使用后者。
+网关启动前调用 `App.ConfigureAuthentication(access.Options)` 设置 `ScopeLocal`、重复登录策略和连接容量。重复登录可选择 `RejectNew` 或 `ReplaceOld`，游戏模板使用后者。
 
-1. 客户端登录方法调用 `App.Login(ctx, credential)`。身份验证成功后，框架将本次身份与 Pitaya 前端 Session 绑定。
+1. 网关登录处理器检查请求字段和长度，调用 `App.Login(ctx, verify)`。框架检查当前连接后调用 `verify(ctx)`。这个函数可以直接使用已解码的请求向项目账号系统验证身份。验证成功并返回可信 UID 后，框架才把该 UID 绑定到当前 Pitaya 前端 Session。
 2. 为已登录接口使用 `app.Call(..., true, ...)` 或调用 Endpoint 的 `RequireSession()`。业务可通过 `access.FromContext` 获取身份，或用 `access.RequireUser` 校验目标账号。
 3. `BeforeBind` 用于预留登录后的资源，`OnBound` 和 `OnDisconnected` 用于更新条目或提交后续任务。这些回调可能在管理器持锁时调用，应当只做短小的内存操作或非阻塞提交。
 4. 本地绑定按连接 ID 和登录代次区分新旧连接。跨网关替换由游戏模板协调，account 与已关联的 game 分别确认新绑定，再交接下线通知。

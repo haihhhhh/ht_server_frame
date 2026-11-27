@@ -24,12 +24,13 @@ const (
 	ReplaceOld Policy = "replace-old"
 )
 
+// Verifier 验证本次登录请求，返回服务端确认的用户 ID。
+type Verifier func(context.Context) (string, error)
+
 type Options struct {
-	Scope              string // 当前仅支持显式 local；global 缺少权威适配，必须拒绝。
-	Policy             Policy
-	MaxSessions        int
-	MaxCredentialBytes int
-	Verify             func(context.Context, string) (string, error)
+	Scope       string // 当前仅支持显式 local；global 缺少权威适配，必须拒绝。
+	Policy      Policy
+	MaxSessions int
 	// PublicError 仅将项目明确允许公开的认证错误转换为安全错误；nil 表示统一拒绝。
 	PublicError func(error) error
 	// 回调在身份锁内按顺序通知，只允许短内存操作或非阻塞提交。
@@ -53,8 +54,8 @@ type Manager struct {
 }
 
 func New(opts Options) (*Manager, error) {
-	if opts.Scope != ScopeLocal || (opts.Policy != RejectNew && opts.Policy != ReplaceOld) || opts.MaxSessions < 1 || opts.MaxCredentialBytes < 1 || opts.Verify == nil {
-		return nil, errors.New("access: explicit local scope, supported policy, positive limits and verifier required")
+	if opts.Scope != ScopeLocal || (opts.Policy != RejectNew && opts.Policy != ReplaceOld) || opts.MaxSessions < 1 {
+		return nil, errors.New("access: explicit local scope, supported policy and positive session limit required")
 	}
 	return &Manager{
 		opts:        opts,
@@ -64,20 +65,20 @@ func New(opts Options) (*Manager, error) {
 }
 
 // Authenticate 仅从验证器取得身份，不接受客户端自报 UID。认证凭据不存入绑定。
-func (sessionManager *Manager) Authenticate(ctx context.Context, connection int64, credential string) (Identity, error) {
-	return sessionManager.AuthenticateAndBind(ctx, connection, credential, nil)
+func (sessionManager *Manager) Authenticate(ctx context.Context, connection int64, verify Verifier) (Identity, error) {
+	return sessionManager.AuthenticateAndBind(ctx, connection, verify, nil)
 }
 
 // AuthenticateAndBind 在凭据验证后顺序完成身份发布和底层连接绑定。
 // bind 不得再次发起认证；底层关闭旧连接可以正常调用 Disconnect。
-func (sessionManager *Manager) AuthenticateAndBind(ctx context.Context, connection int64, credential string, bind func(string) error) (Identity, error) {
-	if connection <= 0 || len(credential) == 0 || len(credential) > sessionManager.opts.MaxCredentialBytes {
+func (sessionManager *Manager) AuthenticateAndBind(ctx context.Context, connection int64, verify Verifier, bind func(string) error) (Identity, error) {
+	if connection <= 0 || verify == nil {
 		return Identity{}, ErrUnauthenticated
 	}
 	if err := ctx.Err(); err != nil {
 		return Identity{}, err
 	}
-	uid, err := sessionManager.opts.Verify(ctx, credential)
+	uid, err := verify(ctx)
 	if ctx.Err() != nil {
 		return Identity{}, ctx.Err()
 	}

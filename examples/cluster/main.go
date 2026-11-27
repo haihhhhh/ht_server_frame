@@ -45,16 +45,9 @@ func run() error {
 	if *testAuth {
 		if clusterConfig.Frontend {
 			if err = a.ConfigureAuthentication(access.Options{
-				Scope:              access.ScopeLocal,
-				Policy:             access.ReplaceOld,
-				MaxSessions:        128,
-				MaxCredentialBytes: 128,
-				Verify: func(_ context.Context, ticket string) (string, error) {
-					if ticket != "test-ticket-alice" {
-						return "", access.ErrUnauthenticated
-					}
-					return "alice", nil
-				},
+				Scope:       access.ScopeLocal,
+				Policy:      access.ReplaceOld,
+				MaxSessions: 128,
 			}); err != nil {
 				return err
 			}
@@ -67,7 +60,12 @@ func run() error {
 	}
 	if *testAuth && clusterConfig.Frontend {
 		_, err = app.RegisterPool(a, "login", p, func(ctx context.Context, q *wrappers.StringValue) (*wrappers.StringValue, error) {
-			id, err := a.Login(ctx, q.Value)
+			id, err := a.Login(ctx, func(context.Context) (string, error) {
+				if q.GetValue() != "test-ticket-alice" {
+					return "", access.ErrUnauthenticated
+				}
+				return "alice", nil
+			})
 			if err != nil {
 				return nil, err
 			}

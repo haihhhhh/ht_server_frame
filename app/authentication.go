@@ -35,9 +35,9 @@ func (application *App) ConfigureAuthentication(opts access.Options) error {
 	return nil
 }
 
-// Login 由已注册的登录处理器调用，复用该请求的有界执行与超时。
+// Login 调用项目提供的 verify 验证当前请求，成功后才绑定连接；验证沿用本次请求的超时。
 // 复用原生 Bind 关闭同一网关上的旧连接；业务状态由项目单独管理。
-func (application *App) Login(ctx context.Context, credential string) (access.Identity, error) {
+func (application *App) Login(ctx context.Context, verify access.Verifier) (access.Identity, error) {
 	if application.Status().Phase != host.Ready {
 		return access.Identity{}, host.ErrNotReady
 	}
@@ -45,7 +45,7 @@ func (application *App) Login(ctx context.Context, credential string) (access.Id
 		return access.Identity{}, access.ErrUnauthenticated
 	}
 	client := application.native.GetSessionFromCtx(ctx)
-	return sessionbinding.Login(ctx, application.sessions, application.sessionPool, client, credential)
+	return sessionbinding.Login(ctx, application.sessions, application.sessionPool, client, verify)
 }
 
 // SessionContext 供登录成功后的项目逻辑取得当前连接的可信身份，不能自行构造身份。
