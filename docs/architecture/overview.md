@@ -19,6 +19,7 @@ flowchart LR
 
 | 读者要做什么 | 对应指南 |
 | --- | --- |
+| 跟着 gateway 启动看 App、Host、Entry 和 Pitaya 的关系 | [框架启动装配图](01-modules.md#apphost-和-pitaya-怎样组装) |
 | 决定代码放在哪里 | [模块分工](01-modules.md)、[业务处理范围](02-execution-state.md) |
 | 接入登录、重连和远端调用 | [登录与 RPC](03-session-rpc.md) |
 | 增加协议，重载配置 | [协议与配置工具](04-contracts-tooling.md) |
