@@ -28,10 +28,10 @@ type Endpoint[Q proto.Message, R proto.Message] struct {
 	route         string
 }
 
-// Call 让原生方法复用框架准入、超时、可选认证及错误脱敏，不入队、不另开 goroutine。
-// route 为实际注册的组件名.方法名；protected 为真时，后端读取受信 RPC 的业务身份并校验用途。
+// HandleRequest 在当前进程处理收到的请求，检查准入和超时，执行 fn，并将错误转换为可对外返回的形式。
+// route 使用注册的组件名.方法名。protected 为真时还会检查会话身份。
 // 同一状态的互斥仍由项目决定，fn 返回的响应必须与可变状态分离。
-func Call[Q proto.Message, R proto.Message](ctx context.Context, application *App, route string, protected bool, req Q, fn func(context.Context, Q) (R, error)) (R, error) {
+func HandleRequest[Q proto.Message, R proto.Message](ctx context.Context, application *App, route string, protected bool, req Q, fn func(context.Context, Q) (R, error)) (R, error) {
 	var zero R
 	parts := strings.Split(route, ".")
 	if application == nil || fn == nil || len(parts) != 2 || !validName(parts[0]) || !validName(parts[1]) {
@@ -51,9 +51,9 @@ func Call[Q proto.Message, R proto.Message](ctx context.Context, application *Ap
 	return endpoint.Handle(ctx, req)
 }
 
-// CallRemote 为原生 Remote 方法读取受信服务传递的业务身份，网关上的内部 RPC 也可使用。
-// closed 仅用于断线通知；普通在线身份不能调用此类入口。
-func CallRemote[Q proto.Message, R proto.Message](ctx context.Context, application *App, route string, closed bool, req Q, fn func(context.Context, Q) (R, error)) (R, error) {
+// HandleSessionRPC 在当前进程处理其他服务发来的 RPC，先核对随请求传来的会话身份，再执行 fn。
+// closed 为真时只接受断线通知身份，为假时只接受在线身份。
+func HandleSessionRPC[Q proto.Message, R proto.Message](ctx context.Context, application *App, route string, closed bool, req Q, fn func(context.Context, Q) (R, error)) (R, error) {
 	var zero R
 	parts := strings.Split(route, ".")
 	if application == nil || application.cluster == nil || fn == nil || len(parts) != 2 || !validName(parts[0]) || !validName(parts[1]) {

@@ -25,7 +25,7 @@ sequenceDiagram
     G-->>C: 返回结果
 ```
 
-上图按阶段展示模板的一次登录。`App.Login` 用账号服务校验凭据，验证成功后绑定当前 Session。它返回后，网关才调用项目的 `ConnectionManager.Bind` 让后端接受本次连接。已登录接口通过 `app.Call` 检查当前连接，后端的受保护 Remote 检查业务身份，项目还会核对账号、角色和当前分配。[身份传递](../implementation/service-identity-guide.md)
+上图按阶段展示模板的一次登录。`App.Login` 用账号服务校验凭据，验证成功后绑定当前 Session。它返回后，网关才调用项目的 `ConnectionManager.Bind` 让后端接受本次连接。已登录接口通过 `app.HandleRequest` 检查当前连接，后端的受保护 Remote 检查业务身份，项目还会核对账号、角色和当前分配。[身份传递](../implementation/service-identity-guide.md)
 
 ## 重连与断线
 

@@ -12,7 +12,7 @@ import (
 )
 
 // Register 在启动前登记原生客户端组件，保留方法名大小写，不自动添加执行队列。
-// 业务入口使用 Call 接入准入、身份和错误处理；原生注册本身不自动鉴权。
+// 业务入口可用 HandleRequest 检查准入和身份并处理错误。只做原生组件注册不会自动鉴权。
 func (application *App) Register(registeredComponent component.Component, opts ...component.Option) error {
 	return application.registerComponent(registeredComponent, false, opts)
 }

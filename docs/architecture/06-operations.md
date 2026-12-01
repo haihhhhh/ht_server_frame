@@ -2,7 +2,7 @@
 
 | 要观察什么 | 使用入口 |
 | --- | --- |
-| 某次请求经过哪些服务 | `app.Call`、`app.CallRemote` 和出站 RPC 使用 `observability.Begin`。同一请求复用 Pitaya 传播的 `request_id`，结束日志带服务、接口、用时和结果。 |
+| 某次请求经过哪些服务 | `app.HandleRequest`、`app.HandleSessionRPC` 和出站 RPC 使用 `observability.Begin`。同一请求复用 Pitaya 传播的 `request_id`，结束日志带服务、接口、用时和结果。 |
 | 正在关闭哪些资源 | 用 `App.Status()` 查看阶段、在途调用及尚未确认关闭的模块数。 |
 | 请求是否在排队 | 用 `App.ExecutionStats()` 或执行器的 `Stats()` 查看数量、字节、拒绝数和耗时。保存队列另有 `persistence.Queue.Stats()`。 |
 | 进程和请求耗时指标 | 显式装配 `observability.NewDiagnosticsServer`，通过受保护的 `/metrics` 抓取。进程指标、Go 指标、操作计数和耗时直方图在这个端点提供。 |

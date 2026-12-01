@@ -6,7 +6,7 @@
 | --- | --- |
 | 单个玩家使用经验道具 | 模板的玩家循环在一次任务中扣道具、增加经验，并返回本次变化。 |
 | 同一公共 Boss 收到多人攻击 | 模板的 world 以 Boss 标识排队处理血量。不同玩家向这个服务发出独立调用。 |
-| 无共享状态的请求 | 用 `app.Call` 直接处理，或用 `app.RegisterPool` 分给固定数量的执行通道。 |
+| 无共享状态的请求 | 用 `app.HandleRequest` 直接处理，或用 `app.RegisterPool` 分给固定数量的执行通道。 |
 
 使用框架提供的串行队列时，在启动前调用 `app.NewGroup` 创建执行组，再用 `app.RegisterKeyed` 提供从请求得到 key 的函数。只有进入同一实例、同一组、同一 key 的回调会顺序执行。配置队列大小、字节上限和域数上限，满时调用方得到拒绝。[执行器用法](../implementation/execution-guide.md)
 
