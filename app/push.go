@@ -11,6 +11,7 @@ import (
 	"github.com/haihhhhh/ht_server_frame/execution"
 	"github.com/haihhhhh/ht_server_frame/host"
 	"github.com/haihhhhh/ht_server_frame/protocol"
+	"github.com/haihhhhh/ht_server_frame/protocol/pitayawire"
 )
 
 // Push 向当前已认证请求的本地连接推送；仅适用于单机或网关处理器。
@@ -71,6 +72,29 @@ func (application *App) PushMessage(ctx context.Context, msg proto.Message) erro
 		return execution.ErrInvalid
 	}
 	return application.Push(ctx, "", msg)
+}
+
+// PostPush 在本次成功回包之后，将已编码的推送依次交给原连接。仅供当前网关处理器调用。
+func (application *App) PostPush(ctx context.Context, pushes []protocol.PushPacket) error {
+	if len(pushes) == 0 {
+		return nil
+	}
+	id, err := access.FromContext(ctx)
+	if err != nil {
+		return err
+	}
+	if application.protocol == nil || len(pushes) > application.cfg.MaxPendingMessages {
+		return execution.ErrInvalid
+	}
+	var bytes int64
+	for _, push := range pushes {
+		name, ok := application.protocol.Catalog.MessageName(push.MessageID)
+		bytes += int64(len(name) + len(push.Payload) + 6)
+		if !ok || bytes > application.cfg.MaxPendingBytes {
+			return execution.ErrInvalid
+		}
+	}
+	return pitayawire.AttachPostPush(ctx, id, pushes)
 }
 
 // PushToConnection 供受信服务入口向指定本地连接发送，不按账号改投新连接。

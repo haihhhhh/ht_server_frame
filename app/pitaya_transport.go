@@ -56,6 +56,9 @@ func (transportModule *pitayaTransport) Init(context.Context) error {
 		builder.ServiceDiscovery = discovery.NotifyWhenReady(builder.ServiceDiscovery, application.ready)
 		application.discovery = discovery.NewHealth(builder.ServiceDiscovery.IsConnected)
 	}
+	if frontend && application.protocol != nil && application.sessions != nil {
+		pitayawire.EnablePostPush(builder, application.protocol.Catalog, application.sessions)
+	}
 	application.attachSessions(builder.SessionPool)
 	pitayawire.Attach(builder, application.protocol, application.cfg.ServerType, application.cfg.MaxMessageBytes, errorcode.Public)
 	if frontend {

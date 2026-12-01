@@ -56,6 +56,10 @@ func Attach(builder *pitaya.Builder, bindings *Bindings, serverType string, maxM
 			body, marshalErr := proto.Marshal(problem)
 			return append(binary.BigEndian.AppendUint16(nil, contracts.ErrorID), body...), marshalErr
 		}
+		// 手写处理器也可以返回原始字节。即使恰好以进程内标记开头，也按原样交给客户端。
+		if raw, ok := result.([]byte); ok {
+			return encodeLocalReply(ctx, raw)
+		}
 		value, ok := result.(proto.Message)
 		if !ok {
 			return result, nil
@@ -64,6 +68,10 @@ func Attach(builder *pitaya.Builder, bindings *Bindings, serverType string, maxM
 		if _, ok := catalog.MessageID(value); !ok {
 			return result, nil
 		}
-		return catalog.EncodeResponse(value)
+		encoded, err := catalog.EncodeResponse(value)
+		if err != nil {
+			return nil, err
+		}
+		return encodeLocalReply(ctx, encoded)
 	})
 }

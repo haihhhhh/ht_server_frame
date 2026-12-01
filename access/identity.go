@@ -39,13 +39,18 @@ func FromContext(ctx context.Context) (Identity, error) {
 	if !ok {
 		return Identity{}, ErrUnauthenticated
 	}
-	v.manager.mu.Lock()
-	current, exists := v.manager.connections[v.identity.ConnectionID]
-	v.manager.mu.Unlock()
-	if !exists || current != v.identity {
+	if !v.manager.IsCurrent(v.identity) {
 		return Identity{}, ErrUnauthenticated
 	}
 	return v.identity, nil
+}
+
+// IsCurrent 核对这条连接是否仍绑定原来的账号和代次。
+func (sessionManager *Manager) IsCurrent(id Identity) bool {
+	sessionManager.mu.Lock()
+	defer sessionManager.mu.Unlock()
+	current, exists := sessionManager.connections[id.ConnectionID]
+	return exists && current == id
 }
 
 // RevalidateIdentityIfPresent 复核上下文中已有的身份。没有身份时返回 nil，供允许匿名请求的入口使用。
