@@ -19,7 +19,7 @@ hello.proto 的 `service Greeting { rpc Hello(HelloRequest) returns (HelloRespon
 
 现有 BAT/SH 脚本同时输出 .pb.go、catalog.gen.go（NewProtocolCatalog）及 catalog.json（语言无关的编号/类型/接口清单）。产物均在忽略目录内，不提交 Git。工具用 protoc 解析后的描述数据检查重复编号/类型/路由、请求类型复用、未登记请求/响应及流式接口；不编写第二套 proto 解析器，不生成业务函数。
 
-使用 `-rpc -forward Player` 时，工具还会在 rpc.gen.go 生成 Player 的网关转发组件。注册时使用协议服务名 Player，传入当前 App 和项目的转发函数。生成的方法通过 app.HandleRequest 校验登录并调用转发函数；目标节点和具体游戏逻辑由项目处理。
+使用 `-rpc -forward Player` 时，工具还会在 rpc.gen.go 生成 Player 的网关转发组件。注册时使用协议服务名 Player，传入当前 App 和项目的转发函数。生成的方法调用 `app.HandleRequest`，用 `app.ClientSession` 检查当前连接的登录身份，再执行项目的转发函数。目标节点和具体游戏逻辑由项目处理。
 
 自有生成模板位于 `tools/protocol/templates/`：`catalog.go.tmpl` 定义协议目录，`rpc.go.tmpl` 定义定向 RPC 调用辅助，`forwarder.go.tmpl` 定义网关转发方法。修改产物样式时编辑对应模板，再运行生成命令。工具通过 go:embed 随编译携带模板，项目使用生成脚本时不需要复制模板文件。
 

@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/golang/protobuf/proto"
-	"github.com/haihhhhh/ht_server_frame/access"
 	"github.com/haihhhhh/ht_server_frame/errorcode"
 	"github.com/haihhhhh/ht_server_frame/execution"
 	"github.com/haihhhhh/ht_server_frame/host"
@@ -22,16 +21,14 @@ type Endpoint[Q proto.Message, R proto.Message] struct {
 	component.Base
 	app           *App
 	run           func(context.Context, Q) (any, error)
-	protected     bool
-	closedSession bool
-	remote        bool
+	sessionPolicy SessionPolicy
 	route         string
 }
 
 // HandleRequest 在当前进程处理收到的请求，检查准入和超时，执行 fn，并将错误转换为可对外返回的形式。
-// route 使用注册的组件名.方法名。protected 为真时还会检查会话身份。
+// route 使用注册的组件名.方法名。policy 决定是否要求身份，以及从客户端连接还是服务间 RPC 取得身份。
 // 同一状态的互斥仍由项目决定，fn 返回的响应必须与可变状态分离。
-func HandleRequest[Q proto.Message, R proto.Message](ctx context.Context, application *App, route string, protected bool, req Q, fn func(context.Context, Q) (R, error)) (R, error) {
+func HandleRequest[Q proto.Message, R proto.Message](ctx context.Context, application *App, route string, policy SessionPolicy, req Q, fn func(context.Context, Q) (R, error)) (R, error) {
 	var zero R
 	parts := strings.Split(route, ".")
 	if application == nil || fn == nil || len(parts) != 2 || !validName(parts[0]) || !validName(parts[1]) {
@@ -41,32 +38,8 @@ func HandleRequest[Q proto.Message, R proto.Message](ctx context.Context, applic
 		return zero, errorcode.Public(execution.ErrInvalid)
 	}
 	endpoint := Endpoint[Q, R]{
-		app:       application,
-		protected: protected,
-		route:     application.cfg.ServerType + "." + route,
-		run: func(ctx context.Context, q Q) (any, error) {
-			return fn(ctx, q)
-		},
-	}
-	return endpoint.Handle(ctx, req)
-}
-
-// HandleSessionRPC 在当前进程处理其他服务发来的 RPC，先核对随请求传来的会话身份，再执行 fn。
-// closed 为真时只接受断线通知身份，为假时只接受在线身份。
-func HandleSessionRPC[Q proto.Message, R proto.Message](ctx context.Context, application *App, route string, closed bool, req Q, fn func(context.Context, Q) (R, error)) (R, error) {
-	var zero R
-	parts := strings.Split(route, ".")
-	if application == nil || application.cluster == nil || fn == nil || len(parts) != 2 || !validName(parts[0]) || !validName(parts[1]) {
-		return zero, errorcode.Public(execution.ErrInvalid)
-	}
-	if reflect.TypeOf((*Q)(nil)).Elem().Kind() != reflect.Ptr || reflect.TypeOf((*R)(nil)).Elem().Kind() != reflect.Ptr {
-		return zero, errorcode.Public(execution.ErrInvalid)
-	}
-	endpoint := Endpoint[Q, R]{
 		app:           application,
-		protected:     true,
-		remote:        true,
-		closedSession: closed,
+		sessionPolicy: policy,
 		route:         application.cfg.ServerType + "." + route,
 		run: func(ctx context.Context, q Q) (any, error) {
 			return fn(ctx, q)
@@ -75,18 +48,21 @@ func HandleSessionRPC[Q proto.Message, R proto.Message](ctx context.Context, app
 	return endpoint.Handle(ctx, req)
 }
 
-// RequireSession 必须在 Start 前调用；未启用认证时配置失败。
+// RequireSession 在启动前为注册的入口启用身份检查。网关检查客户端连接，后端检查在线 RPC 身份。
 func (endpoint *Endpoint[Q, R]) RequireSession() error {
 	endpoint.app.mu.Lock()
 	defer endpoint.app.mu.Unlock()
 	if endpoint.app.started {
 		return host.ErrStarted
 	}
-	if endpoint.app.sessions == nil && (endpoint.app.cluster == nil || endpoint.app.cluster.Frontend) {
+	if endpoint.app.cluster != nil && !endpoint.app.cluster.Frontend {
+		endpoint.sessionPolicy = OnlineRPCSession
+		return nil
+	}
+	if endpoint.app.sessions == nil {
 		return errors.New("app: authentication not configured")
 	}
-	endpoint.protected = true
-	endpoint.closedSession = false
+	endpoint.sessionPolicy = ClientSession
 	return nil
 }
 
@@ -100,7 +76,7 @@ func (endpoint *Endpoint[Q, R]) RequireSessionClosed() error {
 	if endpoint.app.cluster == nil || endpoint.app.cluster.Frontend {
 		return errors.New("app: session-close receiver requires an authenticated backend")
 	}
-	endpoint.protected, endpoint.closedSession = true, true
+	endpoint.sessionPolicy = DisconnectRPCSession
 	return nil
 }
 
@@ -110,7 +86,12 @@ func (endpoint *Endpoint[Q, R]) Handle(ctx context.Context, req Q) (response R, 
 		finished(failure)
 	}()
 	var zero R
-	if endpoint.remote || endpoint.app.cluster != nil && !endpoint.app.cluster.Frontend {
+	if !endpoint.sessionPolicy.validFor(endpoint.app.cluster) {
+		return zero, errorcode.Public(execution.ErrInvalid)
+	}
+	rpcSession := endpoint.sessionPolicy == OnlineRPCSession || endpoint.sessionPolicy == DisconnectRPCSession
+	// 后端的无会话 RPC 也要沿用调用方的截止时间。网关接收会话 RPC 时同样如此。
+	if rpcSession || endpoint.app.cluster != nil && !endpoint.app.cluster.Frontend {
 		remote, cancel, err := rpccontext.WithIncomingDeadline(ctx)
 		defer cancel()
 		if err != nil {
@@ -128,19 +109,15 @@ func (endpoint *Endpoint[Q, R]) Handle(ctx context.Context, req Q) (response R, 
 		if reflect.ValueOf(req).IsNil() {
 			return zero, execution.ErrInvalid
 		}
-		if endpoint.protected {
-			var identityErr error
-			if endpoint.remote || endpoint.app.cluster != nil && !endpoint.app.cluster.Frontend {
-				if endpoint.app.cluster == nil {
-					return zero, access.ErrUnauthenticated
-				}
-				ctx, identityErr = rpccontext.WithIncomingIdentity(ctx, endpoint.closedSession)
-			} else {
-				ctx, identityErr = endpoint.app.SessionContext(ctx)
-			}
-			if identityErr != nil {
-				return zero, identityErr
-			}
+		var identityErr error
+		switch endpoint.sessionPolicy {
+		case ClientSession:
+			ctx, identityErr = endpoint.app.SessionContext(ctx)
+		case OnlineRPCSession, DisconnectRPCSession:
+			ctx, identityErr = rpccontext.WithIncomingIdentity(ctx, endpoint.sessionPolicy == DisconnectRPCSession)
+		}
+		if identityErr != nil {
+			return zero, identityErr
 		}
 		v, err := endpoint.run(ctx, req)
 		if err != nil {

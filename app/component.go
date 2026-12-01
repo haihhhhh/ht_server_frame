@@ -78,9 +78,10 @@ func register[Q proto.Message, R proto.Message](application *App, name string, r
 		return nil, host.ErrStarted
 	}
 	endpoint := &Endpoint[Q, R]{
-		app:   application,
-		run:   run,
-		route: application.cfg.ServerType + "." + name + "." + registration.EndpointRouteMethod,
+		app:           application,
+		run:           run,
+		sessionPolicy: NoSessionRequired,
+		route:         application.cfg.ServerType + "." + name + "." + registration.EndpointRouteMethod,
 	}
 	backend := application.cluster != nil && !application.cluster.Frontend
 	if err := registration.AddEndpoint[Q, R](&application.registry, name, endpoint, backend); err != nil {

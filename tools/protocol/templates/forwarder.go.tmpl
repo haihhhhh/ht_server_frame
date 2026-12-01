@@ -19,7 +19,7 @@ func New{{.GoName}}ForwardRequest(route string) {{$message}} {
 }
 {{- range .Methods}}
 func (handler *{{$name}}) {{.Name}}(ctx {{$context}}, request *{{ident .Input}}) (*{{ident .Output}}, error) {
-	return {{qual "github.com/haihhhhh/ht_server_frame/app" "HandleRequest"}}(ctx, handler.Application, {{printf "%q" .Route}}, true, request, func(ctx {{$context}}, request *{{ident .Input}}) (*{{ident .Output}}, error) {
+	return {{qual "github.com/haihhhhh/ht_server_frame/app" "HandleRequest"}}(ctx, handler.Application, {{printf "%q" .Route}}, {{qual "github.com/haihhhhh/ht_server_frame/app" "ClientSession"}}, request, func(ctx {{$context}}, request *{{ident .Input}}) (*{{ident .Output}}, error) {
 		response := new({{ident .Output}})
 		err := handler.ForwardRequest(ctx, {{printf "%q" .Route}}, request, response)
 		return response, err
