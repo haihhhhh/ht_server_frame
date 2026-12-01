@@ -62,10 +62,7 @@ func newApp(cfg Config, cluster *ClusterConfig, modules ...host.Entry) (*App, er
 			return nil, errors.New("app: reserved module name")
 		}
 	}
-	if _, err := host.Create(host.Options{
-		MaxInFlight: cfg.MaxInFlight,
-		Modules:     modules,
-	}); err != nil {
+	if err := host.ValidateModules(modules); err != nil {
 		return nil, err
 	}
 	return &App{

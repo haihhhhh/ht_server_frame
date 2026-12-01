@@ -77,8 +77,32 @@ func Create(opts Options) (*Host, error) {
 	if opts.MaxReservedOutbound < 0 {
 		return nil, fmt.Errorf("host: MaxReservedOutbound must be nonnegative")
 	}
-	index := make(map[string]Entry, len(opts.Modules))
-	for _, entry := range opts.Modules {
+	order, err := orderModules(opts.Modules)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	return &Host{
+		phase:            New,
+		requests:         admissionPool{limit: opts.MaxInFlight},
+		reservedOutbound: admissionPool{limit: opts.MaxReservedOutbound},
+		order:            order,
+		ctx:              ctx,
+		cancel:           cancel,
+		stop:             make(chan struct{}),
+		done:             make(chan struct{}),
+	}, nil
+}
+
+// ValidateModules 在装配时检查模块及依赖，运行资源留到创建宿主时分配。
+func ValidateModules(modules []Entry) error {
+	_, err := orderModules(modules)
+	return err
+}
+
+func orderModules(modules []Entry) ([]Entry, error) {
+	index := make(map[string]Entry, len(modules))
+	for _, entry := range modules {
 		if entry.Name == "" || entry.Module == nil {
 			return nil, fmt.Errorf("host: invalid module")
 		}
@@ -112,22 +136,12 @@ func Create(opts Options) (*Host, error) {
 		order = append(order, entry)
 		return nil
 	}
-	for _, entry := range opts.Modules {
+	for _, entry := range modules {
 		if err := visit(entry.Name); err != nil {
 			return nil, err
 		}
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	return &Host{
-		phase:            New,
-		requests:         admissionPool{limit: opts.MaxInFlight},
-		reservedOutbound: admissionPool{limit: opts.MaxReservedOutbound},
-		order:            order,
-		ctx:              ctx,
-		cancel:           cancel,
-		stop:             make(chan struct{}),
-		done:             make(chan struct{}),
-	}, nil
+	return order, nil
 }
 
 // Start 同步执行；忽略取消的钩子可能延迟其返回；
