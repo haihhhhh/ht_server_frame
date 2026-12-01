@@ -64,13 +64,9 @@ func New(opts Options) (*Manager, error) {
 	}, nil
 }
 
-// Authenticate 仅从验证器取得身份，不接受客户端自报 UID。认证凭据不存入绑定。
-func (sessionManager *Manager) Authenticate(ctx context.Context, connection int64, verify Verifier) (Identity, error) {
-	return sessionManager.AuthenticateAndBind(ctx, connection, verify, nil)
-}
-
-// AuthenticateAndBind 在凭据验证后顺序完成身份发布和底层连接绑定。
-// bind 不得再次发起认证；底层关闭旧连接可以正常调用 Disconnect。
+// AuthenticateAndBind 验证成功后，将返回的用户 ID 绑定到本地连接。
+// bind 为 nil 时只更新本地绑定。传入 bind 时随后执行底层绑定，它不得再次发起认证。
+// 底层关闭旧连接时可以正常调用 Disconnect。
 func (sessionManager *Manager) AuthenticateAndBind(ctx context.Context, connection int64, verify Verifier, bind func(string) error) (Identity, error) {
 	if connection <= 0 || verify == nil {
 		return Identity{}, ErrUnauthenticated

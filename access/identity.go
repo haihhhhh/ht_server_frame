@@ -48,8 +48,9 @@ func FromContext(ctx context.Context) (Identity, error) {
 	return v.identity, nil
 }
 
-// CheckContext 供队列在执行前重新校验；未要求认证的公共入口不受影响。
-func CheckContext(ctx context.Context) error {
+// RevalidateIdentityIfPresent 复核上下文中已有的身份。没有身份时返回 nil，供允许匿名请求的入口使用。
+// 要求登录的入口应使用 FromContext 取得有效身份。
+func RevalidateIdentityIfPresent(ctx context.Context) error {
 	if ctx.Value(identityKey{}) == nil {
 		return nil
 	}

@@ -65,7 +65,7 @@ func outgoingIdentity(ctx context.Context) (string, error) {
 		id, err = access.FromContext(ctx)
 		if err != nil {
 			// 区分未登录与已失效身份；后者不能改成匿名请求。
-			return "", access.CheckContext(ctx)
+			return "", access.RevalidateIdentityIfPresent(ctx)
 		}
 	}
 	if _, err := access.WithRemoteIdentity(ctx, id); err != nil {

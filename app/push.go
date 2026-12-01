@@ -59,7 +59,7 @@ func (application *App) Push(ctx context.Context, route string, msg proto.Messag
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := access.CheckContext(ctx); err != nil {
+	if err := access.RevalidateIdentityIfPresent(ctx); err != nil {
 		return err
 	}
 	return s.Push(route, data)

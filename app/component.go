@@ -39,7 +39,7 @@ func RegisterPool[Q proto.Message, R proto.Message](application *App, name strin
 	}
 	return register[Q, R](application, name, func(ctx context.Context, q Q) (any, error) {
 		return pool.executor.Call(ctx, payloadSize(q), func(ctx context.Context) (any, error) {
-			if err := access.CheckContext(ctx); err != nil {
+			if err := access.RevalidateIdentityIfPresent(ctx); err != nil {
 				return nil, err
 			}
 			return fn(ctx, q)
@@ -59,7 +59,7 @@ func RegisterKeyed[Q proto.Message, R proto.Message, S any](application *App, na
 			return nil, err
 		}
 		return g.executor.Call(ctx, k, payloadSize(q), func(ctx context.Context, s S) (any, error) {
-			if err := access.CheckContext(ctx); err != nil {
+			if err := access.RevalidateIdentityIfPresent(ctx); err != nil {
 				return nil, err
 			}
 			return fn(ctx, s, q)

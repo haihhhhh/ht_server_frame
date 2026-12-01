@@ -7,4 +7,6 @@
 3. `BeforeBind` 用于预留登录后的资源，`OnBound` 和 `OnDisconnected` 用于更新条目或提交后续任务。这些回调可能在管理器持锁时调用，应当只做短小的内存操作或非阻塞提交。
 4. 本地绑定按连接 ID 和登录代次区分新旧连接。跨网关替换由游戏模板协调，account 与已关联的 game 分别确认新绑定，再交接下线通知。
 
+公共入口同时接收匿名和已登录请求时，可在排队结束后用 `access.RevalidateIdentityIfPresent(ctx)` 复核已有身份。匿名请求会通过，排队期间被顶号的本地身份会返回错误。
+
 在[回环集群示例](cluster-guide.md)中，网关和后端都添加 `-test-auth` 后，客户端可用 `-ticket test-ticket-alice -value alice` 观察认证及后端账号检查。这是该示例硬编码的演示凭据。[服务间身份传递](service-identity-guide.md)
