@@ -75,29 +75,23 @@ func (application *App) rpc(ctx context.Context, target, route string, reply, re
 		finished(failure)
 	}()
 	parts := strings.Split(route, ".")
-	if application.cluster == nil || len(parts) != 3 || !validName(parts[0]) || !validName(parts[1]) || !validName(parts[2]) || (target == "" && parts[0] == application.cfg.ServerType) || nilMessage(reply) || nilMessage(request) {
+	if application.cluster == nil || len(parts) != 3 || !validName(parts[0]) || !validName(parts[1]) || !validName(parts[2]) {
 		return execution.ErrInvalid
 	}
-	h := application.loadHost()
-	if h == nil {
+	serverType := parts[0]
+	if (target == "" && serverType == application.cfg.ServerType) || nilMessage(reply) || nilMessage(request) {
+		return execution.ErrInvalid
+	}
+	lifecycleHost := application.loadHost()
+	if lifecycleHost == nil {
 		return host.ErrNotReady
 	}
 	ctx, cancel := context.WithTimeout(ctx, application.cfg.RequestTimeout)
 	defer cancel()
 	sent := false
-	err := admit(h, ctx, func(ctx context.Context) error {
-		if err := ctx.Err(); err != nil {
+	err := admit(lifecycleHost, ctx, func(ctx context.Context) error {
+		if err := application.checkRPCDestination(ctx, serverType, target, discoveryMode); err != nil {
 			return err
-		}
-		// 仅拒绝已观察到的断连；检查后断连仍按发送后结果未知处理。
-		if application.rpcConnection == nil || !application.rpcConnection.IsConnected() {
-			return errors.Join(errorcode.ErrRPCNotSent, execution.ErrFaulted)
-		}
-		if discoveryMode != useBoundServer && (application.discovery == nil || !application.discovery.Check(ctx)) {
-			return errors.Join(errorcode.ErrRPCNotSent, execution.ErrFaulted, ctx.Err())
-		}
-		if target != "" && !discovery.HasServer(application.native, parts[0], target) {
-			return errors.Join(errorcode.ErrRPCNotSent, execution.ErrFaulted)
 		}
 		ctx, err := rpccontext.Outgoing(ctx)
 		if err != nil {
@@ -114,13 +108,30 @@ func (application *App) rpc(ctx context.Context, target, route string, reply, re
 		}
 		return errorcode.FromRPC(err)
 	})
-	if !sent && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		if sent {
+			return errors.Join(errorcode.ErrRPCOutcomeUnknown, err)
+		}
 		return errors.Join(errorcode.ErrRPCNotSent, err)
 	}
-	if sent && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
-		return errors.Join(errorcode.ErrRPCOutcomeUnknown, err)
-	}
 	return err
+}
+
+// 在交给 Pitaya 发送之前检查路由。已经绑定的节点仍要存在，但无需逐次探测 etcd。
+func (application *App) checkRPCDestination(ctx context.Context, serverType, target string, mode rpcDiscoveryMode) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if application.rpcConnection == nil || !application.rpcConnection.IsConnected() {
+		return errors.Join(errorcode.ErrRPCNotSent, execution.ErrFaulted)
+	}
+	if mode != useBoundServer && (application.discovery == nil || !application.discovery.Check(ctx)) {
+		return errors.Join(errorcode.ErrRPCNotSent, execution.ErrFaulted, ctx.Err())
+	}
+	if target != "" && !discovery.HasServer(application.native, serverType, target) {
+		return errors.Join(errorcode.ErrRPCNotSent, execution.ErrFaulted)
+	}
+	return nil
 }
 
 func nilMessage(m proto.Message) bool {
