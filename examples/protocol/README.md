@@ -21,7 +21,7 @@ hello.proto 的 `service Greeting { rpc Hello(HelloRequest) returns (HelloRespon
 
 使用 `-rpc -forward Player` 时，工具还会在 rpc.gen.go 生成 Player 的网关转发组件。注册时使用协议服务名 Player，传入当前 App 和项目的转发函数。生成的方法调用 `app.HandleRequest`，用 `app.ClientSession` 检查当前连接的登录身份，再执行项目的转发函数。目标节点和具体游戏逻辑由项目处理。
 
-自有生成模板位于 `tools/protocol/templates/`：`catalog.go.tmpl` 定义协议目录，`rpc.go.tmpl` 定义定向 RPC 调用辅助，`forwarder.go.tmpl` 定义网关转发方法。修改产物样式时编辑对应模板，再运行生成命令。工具通过 go:embed 随编译携带模板，项目使用生成脚本时不需要复制模板文件。
+协议目录、服务间 RPC 辅助和网关转发方法各有固定的 [Go 模板](../../tools/protocol/templates/)。修改产物样式后重新运行生成命令即可。工具通过 go:embed 随编译携带模板。
 
 已有同名文件没有对应生成标记时停止，不清空目录。带标记的生成文件会被覆盖，业务代码必须放在生成目录外。平级独立协议仓库可使用：
 
@@ -89,18 +89,41 @@ sh scripts/Generate-Protocol.sh
 - 修改 schema/*.proto 后运行 Generate-Protocol。生成说明性注释统一为中文，保留生成标记、版本与 Deprecated 标记。命令行 libprotoc 25.1 与生成头中的 v4.25.1 对应同一编译器。
 - 不拉取仓库、不批量删除旧文件。删除协议时自行移除 generated/ 中对应 .pb.go；删除字段时 reserved 旧编号及名称，不复用。只提交 .proto 和生成工具；业务处理函数放在手写文件中，generated/ 中不放手写代码。
 
-## 可选 RPC 辅助
+## 用 Greeting.Hello 接收和发起服务间 RPC
 
-go run ./tools/protocol generate -rpc 另外生成 rpc.gen.go；不加 -rpc 会移除工具先前生成的辅助文件。业务组件始终手写，工具拒绝覆盖无生成标记的文件。
+准备好上面的生成工具后，在框架根目录执行以下命令。`-rpc` 生成调用方方法，`-remote` 额外生成接收方接口和注册函数。第二条命令编译[手写的接收方示例](greeting/receiver.go)。构建标签只在编译这个示例时使用，项目自行编写的组件无需添加。
 
-以下示例使用生成的 `GreetingRPC`。它要求目标进程已注册 `Greeting.Hello` Remote；回环集群示例本身只提供 echo 和可选的登录入口。
+```sh
+go run ./tools/protocol generate -rpc -remote
+go build -tags protocol_rpc ./examples/protocol/greeting
+```
+
+**接收方。** 假设问候服务部署在类型为 `backend` 的进程。在该进程启动前，项目写好 `Handler.Hello` 并调用生成的注册函数。下面是示例中的两处业务代码，`protocol` 是生成包。
 
 ```go
-client, err := protocol.NewGreetingRPC(application, "backend")
+type Handler struct{ component.Base }
+
+func (*Handler) Hello(_ context.Context, request *protocol.HelloRequest) (*protocol.HelloResponse, error) {
+    return &protocol.HelloResponse{Greeting: "Hello, " + request.GetName()}, nil
+}
+
+func Register(application *app.App) error {
+    return protocol.RegisterGreetingRemote(application, &Handler{})
+}
+```
+
+注册函数接收生成的 `GreetingRemote` 接口。若把 `Hello` 的响应改成其他消息类型，注册这一行就无法通过编译。注册函数将组件名 `Greeting` 交给现有的 `App.RegisterRemote`，Pitaya 按原有方式分发内部请求。业务逻辑留在手写的 `Handler.Hello`。
+
+手写方法使用生成接口里的 Go 名称。例如协议中的 `get_value` 对应 `GetValue`；协议方法与 Pitaya 生命周期方法重名时，接收接口会选用带 `RPC` 后缀的名称。注册函数会保留协议路由的原始拼写。
+
+**调用方。** 项目选定目标实例 `backendID` 后使用生成的方法：
+
+```go
+greetingRPC, err := protocol.NewGreetingRPC(application, "backend")
 if err != nil {
     return nil, err
 }
-return client.Hello(ctx, backendID, &protocol.HelloRequest{Name: "玩家"})
+return greetingRPC.Hello(ctx, backendID, &protocol.HelloRequest{Name: "Alice"})
 ```
 
-辅助只封装类型和大小写敏感的路由，serverType 在装配时指定，backendID 由项目分配逻辑提供。它不选节点、不改派、不重试，也不代表远端已经注册。
+调用方法通过一次 `RPCTo` 将请求送到指定实例的 `backend.Greeting.Hello`，成功时得到 `HelloResponse{Greeting: "Hello, Alice"}`。目标进程须已装配接收组件。示例中的 `Register` 是留给后端装配代码调用的入口。

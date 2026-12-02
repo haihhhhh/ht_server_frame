@@ -30,27 +30,27 @@ type generationMarker struct {
 	GeneratedBy string `json:"generated_by"`
 }
 
-func buildCatalog(protoc, schema, root string, files []string, rpc bool, forward string) (map[string][]byte, error) {
-	set, err := readProtocolDescriptors(protoc, schema, files)
+func buildCatalog(protoc string, files []string, options generationOptions) (map[string][]byte, error) {
+	set, err := readProtocolDescriptors(protoc, options.schema, files)
 	if err != nil {
 		return nil, err
 	}
-	definition, catalogFile, err := collectCatalogDefinition(set, root, files)
+	definition, catalogFile, err := collectCatalogDefinition(set, options.catalogName, files)
 	if err != nil {
 		return nil, err
 	}
-	result, err := renderCatalog(definition, catalogFile.GetOptions().GetGoPackage(), root)
+	result, err := renderCatalog(definition, catalogFile.GetOptions().GetGoPackage(), options.catalogName)
 	if err != nil {
 		return nil, err
 	}
-	if !rpc {
+	if !options.rpc {
 		return result, nil
 	}
 	var inputs []string
 	for _, file := range files {
 		inputs = append(inputs, filepath.Base(file))
 	}
-	rpcData, err := generateRPC(set, inputs, catalogFile, forward)
+	rpcData, err := generateRPC(set, inputs, catalogFile, options)
 	if err != nil {
 		return nil, err
 	}

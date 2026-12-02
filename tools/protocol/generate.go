@@ -14,6 +14,7 @@ type generationOptions struct {
 	destination string
 	catalogName string
 	rpc         bool
+	remote      bool
 	forward     string
 }
 
@@ -38,7 +39,7 @@ func generateProtocol(tools toolPaths, options generationOptions) error {
 	if err := checkCatalogTarget(rpcPath); err != nil {
 		return err
 	}
-	catalogFiles, err := buildCatalog(tools.protoc, schema, options.catalogName, files, options.rpc, options.forward)
+	catalogFiles, err := buildCatalog(tools.protoc, files, options)
 	if err != nil {
 		return err
 	}

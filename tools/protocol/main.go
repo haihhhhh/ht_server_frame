@@ -18,6 +18,7 @@ const (
 	outFlag     = "out"
 	catalogFlag = "catalog"
 	rpcFlag     = "rpc"
+	remoteFlag  = "remote"
 	forwardFlag = "forward"
 )
 
@@ -40,11 +41,12 @@ func run() error {
 	options.StringVar(&generation.destination, outFlag, "examples/protocol/generated", "生成产物目录")
 	options.StringVar(&generation.catalogName, catalogFlag, "ht.example.v1.Messages", "描述消息分组的完整 proto 消息名")
 	options.BoolVar(&generation.rpc, rpcFlag, false, "生成可选的定向 RPC 调用辅助，不生成业务函数")
+	options.BoolVar(&generation.remote, remoteFlag, false, "生成 RPC 接收组件接口和注册函数（配合 -rpc）")
 	options.StringVar(&generation.forward, forwardFlag, "", "为指定协议服务生成已登录客户端的转发入口（配合 -rpc）")
 	if err := options.Parse(os.Args[2:]); err != nil {
 		return err
 	}
-	if (generation.forward != "" && !generation.rpc) || options.NArg() != 0 || (os.Args[1] == generateCommand && (*source != "" || *offline)) {
+	if (!generation.rpc && (generation.forward != "" || generation.remote)) || options.NArg() != 0 || (os.Args[1] == generateCommand && (*source != "" || *offline)) {
 		return fmt.Errorf("invalid arguments; see examples/protocol/README.md")
 	}
 	if os.Args[1] == installCommand {

@@ -8,6 +8,9 @@ type RPCCaller interface {
 	RPCTo({{$context}}, string, string, {{$message}}, {{$message}}) error
 }
 {{- range .Services}}
+{{- if .Remote}}
+{{template "remote.go.tmpl" .}}
+{{- end}}
 {{- if .Forward}}
 {{template "forwarder.go.tmpl" .}}
 {{- end}}

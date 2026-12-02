@@ -1,0 +1,29 @@
+{{- $context := qual "context" "Context"}}
+{{- $name := printf "%sRemote" .GoName}}
+// {{$name}} 约定接收组件必须实现的业务方法及 Pitaya 生命周期。
+type {{$name}} interface {
+	{{qual "github.com/topfreegames/pitaya/v2/component" "Component"}}
+	{{- range .Methods}}
+	{{.ReceiverName}}({{$context}}, *{{ident .Input}}) (*{{ident .Output}}, error)
+	{{- end}}
+}
+
+// Register{{$name}} 在服务启动前按协议名称注册手写组件。
+func Register{{$name}}(application *{{qual "github.com/haihhhhh/ht_server_frame/app" "App"}}, handler {{$name}}) error {
+	{{- if .Aliases}}
+	return application.RegisterRemote(handler,
+		{{qual "github.com/topfreegames/pitaya/v2/component" "WithName"}}({{printf "%q" .ProtoName}}),
+		{{qual "github.com/topfreegames/pitaya/v2/component" "WithNameFunc"}}(func(name string) string {
+			switch name {
+			{{- range .Aliases}}
+			case {{printf "%q" .ReceiverName}}:
+				return {{printf "%q" .ProtoName}}
+			{{- end}}
+			}
+			return name
+		}),
+	)
+	{{- else}}
+	return application.RegisterRemote(handler, {{qual "github.com/topfreegames/pitaya/v2/component" "WithName"}}({{printf "%q" .ProtoName}}))
+	{{- end}}
+}
