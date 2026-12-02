@@ -81,39 +81,45 @@ func validName(s string) bool {
 // Start 等待自管模块及 Pitaya 初始化。忽略取消的初始化钩子仍可能延迟返回。
 // 官方 Fatal 路径可能直接退出进程；不支持在此进程重试启动。
 func (application *App) Start(ctx context.Context) error {
-	application.mu.Lock()
-	if application.started {
-		application.mu.Unlock()
-		return host.ErrStarted
-	}
-	if err := application.registry.ValidateProtocol(application.protocol, application.cfg.ServerType); err != nil {
-		application.mu.Unlock()
+	lifecycleHost, err := application.prepareHostForStart()
+	if err != nil {
 		return err
 	}
+	return lifecycleHost.Start(ctx)
+}
+
+// 用装配锁保护注册表和模块清单，发布宿主后释放锁，模块的启动方法在锁外执行。
+func (application *App) prepareHostForStart() (*host.Host, error) {
+	application.mu.Lock()
+	defer application.mu.Unlock()
+	if application.started {
+		return nil, host.ErrStarted
+	}
+	if err := application.registry.ValidateProtocol(application.protocol, application.cfg.ServerType); err != nil {
+		return nil, err
+	}
 	application.started = true
-	deps := make([]string, 0, len(application.modules))
-	for _, m := range application.modules {
-		deps = append(deps, m.Name)
+	transportDependencies := make([]string, 0, len(application.modules))
+	for _, entry := range application.modules {
+		transportDependencies = append(transportDependencies, entry.Name)
 	}
 	entries := append([]host.Entry(nil), application.modules...)
 	entries = append(entries, host.Entry{
 		Name:      transportModuleName,
-		DependsOn: deps,
+		DependsOn: transportDependencies,
 		Module:    &pitayaTransport{application: application},
 	})
 	entries = append(entries, application.workers...)
-	h, err := host.Create(host.Options{
+	lifecycleHost, err := host.Create(host.Options{
 		MaxInFlight:         application.cfg.MaxInFlight,
 		MaxReservedOutbound: application.disconnectWorkers,
 		Modules:             entries,
 	})
 	if err != nil {
-		application.mu.Unlock()
-		return err
+		return nil, err
 	}
-	application.lifecycleHost.Store(h)
-	application.mu.Unlock()
-	return h.Start(ctx)
+	application.lifecycleHost.Store(lifecycleHost)
+	return lifecycleHost, nil
 }
 
 func (application *App) loadHost() *host.Host {
