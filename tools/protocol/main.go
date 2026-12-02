@@ -23,14 +23,14 @@ const (
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("协议工具执行失败", "error", err)
+		slog.Error("Protocol tool failed", "error", err)
 		os.Exit(1)
 	}
 }
 
 func run() error {
 	if len(os.Args) < 2 || (os.Args[1] != installCommand && os.Args[1] != generateCommand) {
-		return fmt.Errorf("用法：protocol install [-protoc-source 路径] [-offline] 或 protocol generate")
+		return fmt.Errorf("usage: protocol install [-protoc-source path] [-offline] or protocol generate")
 	}
 	options := flag.NewFlagSet(os.Args[1], flag.ContinueOnError)
 	source := options.String("protoc-source", "", "复制已有的 protoc 到项目工具目录")
@@ -45,7 +45,7 @@ func run() error {
 		return err
 	}
 	if (generation.forward != "" && !generation.rpc) || options.NArg() != 0 || (os.Args[1] == generateCommand && (*source != "" || *offline)) {
-		return fmt.Errorf("参数不正确，请参阅 examples/protocol/README.md")
+		return fmt.Errorf("invalid arguments; see examples/protocol/README.md")
 	}
 	if os.Args[1] == installCommand {
 		invalid := false
@@ -56,7 +56,7 @@ func run() error {
 			}
 		})
 		if invalid {
-			return fmt.Errorf("schema、out 和 catalog 仅用于 generate")
+			return fmt.Errorf("generation options require the generate command")
 		}
 	}
 	suffix := ""

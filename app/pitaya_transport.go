@@ -93,7 +93,7 @@ func (transportModule *pitayaTransport) Init(context.Context) error {
 	go func() {
 		defer func() {
 			if recover() != nil {
-				slog.Error("Pitaya运行异常，进程终止", "component", "transport", "kind", "panic", "stack", string(debug.Stack()))
+				slog.Error("Pitaya panicked; terminating process", "component", "transport", "kind", "panic", "stack", string(debug.Stack()))
 				// 部分启动后的上游资源不能安全回滚；按进程一次生命周期直接失败退出。
 				panic("Pitaya lifecycle failed")
 			}

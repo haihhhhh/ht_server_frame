@@ -67,7 +67,7 @@ func (decoder *protocolDecoder) decodeMessage(data []byte) ([]byte, error) {
 			if route == "" {
 				now, old := time.Now().Unix(), decoder.lastLog.Load()
 				if now-old >= 5 && decoder.lastLog.CompareAndSwap(old, now) {
-					slog.Warn("未知消息编号", "message_id", id)
+					slog.Warn("Unknown message ID", "message_id", id)
 				}
 				if messageType == message.Notify {
 					return nil, nil

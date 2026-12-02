@@ -56,7 +56,7 @@ func pitayaAttr(key string, value any) slog.Attr {
 		key = "request_id"
 	case "data", "payload", "body", "credential", "credentials", "password", "nats_password",
 		"token", "access_token", "refresh_token", "secret", "ticket", "authorization", "api_key":
-		value = "[已隐藏]"
+		value = "[REDACTED]"
 	}
 	return slog.Any(key, value)
 }
@@ -78,17 +78,17 @@ func pitayaMessage(mode pitayaPrintMode, format string, args []any) string {
 			"Type=PushToUsers Route=%s, Data=%+v, SvType=%s, #Users=%d", "sending push to user %s: %v",
 			"%s Got response: %+v", "Data=%s, Error=%s", "Erro decode error data: %s",
 			"not expected data: %s", "error decode data: %s":
-			return "Pitaya 消息正文已隐藏"
+			return "Pitaya message body redacted"
 		case "panic - pitaya/dispatch: methodName=%s panicData=%v stackTrace=%s":
 			if len(args) == 3 {
-				return fmt.Sprintf("Pitaya 调用 %s 时发生 panic，堆栈：%s", args[0], args[2])
+				return fmt.Sprintf("Pitaya method %s panicked; stack: %s", args[0], args[2])
 			}
 		}
 		return fmt.Sprintf(format, args...)
 	}
 	if len(args) > 0 {
 		if text, ok := args[0].(string); ok && (text == "got handshake from sv, data: %v" || text == "got data: %s") {
-			return "Pitaya 消息正文已隐藏"
+			return "Pitaya message body redacted"
 		}
 	}
 	if mode == pitayaPrintln {
@@ -100,7 +100,7 @@ func pitayaMessage(mode pitayaPrintMode, format string, args []any) string {
 func (l *pitayaLogger) write(level slog.Level, mode pitayaPrintMode, format string, args []any) string {
 	ctx := context.Background()
 	if !l.logger.Enabled(ctx, level) {
-		return "Pitaya 日志已过滤"
+		return "Pitaya log entry filtered"
 	}
 	msg := pitayaMessage(mode, format, args)
 	var pc [1]uintptr

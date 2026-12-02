@@ -32,10 +32,10 @@ type Generator struct {
 // Open 在同一 etcd 集群内独占节点号。节点已被占用、时钟落后或 etcd 不可用都会返回错误。
 func Open(ctx context.Context, client *clientv3.Client, nodeID int64, instance string) (*Generator, error) {
 	if nodeID < 0 || nodeID > 1023 {
-		return nil, fmt.Errorf("idgen: id_node 必须在 0 到 1023 之间，当前为 %d", nodeID)
+		return nil, fmt.Errorf("idgen: id_node must be between 0 and 1023, got %d", nodeID)
 	}
 	if client == nil || instance == "" {
-		return nil, errors.New("idgen: 必须提供 etcd 客户端和实例名称")
+		return nil, errors.New("idgen: etcd client and instance name are required")
 	}
 	node, err := snowflake.NewNode(nodeID)
 	if err != nil {
@@ -44,21 +44,21 @@ func Open(ctx context.Context, client *clientv3.Client, nodeID int64, instance s
 	key := fmt.Sprintf("/ht/idgen/nodes/%d/", nodeID)
 	previous, err := client.Get(ctx, key+nodeLastIDKey)
 	if err != nil {
-		return nil, fmt.Errorf("读取发号节点 %d 的最后 ID: %w", nodeID, err)
+		return nil, fmt.Errorf("read last ID for generator node %d: %w", nodeID, err)
 	}
 	first := node.Generate().Int64()
 	if first <= 0 {
-		return nil, fmt.Errorf("发号节点 %d 的系统时间不在雪花 ID 的有效范围内", nodeID)
+		return nil, fmt.Errorf("system time for generator node %d is outside the Snowflake ID range", nodeID)
 	}
 	var previousRevision int64
 	if len(previous.Kvs) > 0 {
 		record := previous.Kvs[0]
 		last, parseErr := strconv.ParseInt(string(record.Value), 10, 64)
 		if parseErr != nil || last <= 0 {
-			return nil, fmt.Errorf("发号节点 %d 的最后 ID 无效", nodeID)
+			return nil, fmt.Errorf("invalid last ID for generator node %d", nodeID)
 		}
 		if first <= last {
-			return nil, fmt.Errorf("发号节点 %d 的时钟未超过上次发号时间，启动被拒绝", nodeID)
+			return nil, fmt.Errorf("generator node %d cannot start until its clock advances past the last ID timestamp", nodeID)
 		}
 		previousRevision = record.ModRevision
 	}
@@ -67,10 +67,10 @@ func Open(ctx context.Context, client *clientv3.Client, nodeID int64, instance s
 		clientv3.Compare(clientv3.ModRevision(key+nodeLastIDKey), "=", previousRevision),
 	).Then(clientv3.OpPut(key+nodeOwnerKey, instance)).Commit()
 	if err != nil {
-		return nil, fmt.Errorf("占用发号节点 %d 未确认: %w", nodeID, err)
+		return nil, fmt.Errorf("generator node %d claim was not confirmed: %w", nodeID, err)
 	}
 	if !claim.Succeeded {
-		return nil, fmt.Errorf("发号节点 %d 已被占用或刚刚释放，请检查 %s", nodeID, key+nodeOwnerKey)
+		return nil, fmt.Errorf("generator node %d is in use or was just released; check %s", nodeID, key+nodeOwnerKey)
 	}
 	return &Generator{
 		node:     node,
@@ -86,11 +86,11 @@ func (generator *Generator) Next() (int64, error) {
 	generator.mu.Lock()
 	defer generator.mu.Unlock()
 	if generator.closed {
-		return 0, errors.New("idgen: 发号器已关闭")
+		return 0, errors.New("idgen: generator is closed")
 	}
 	next := generator.node.Generate().Int64()
 	if next <= generator.lastID {
-		return 0, errors.New("idgen: 拒绝发出未递增的 ID")
+		return 0, errors.New("idgen: refusing to issue a non-increasing ID")
 	}
 	generator.lastID = next
 	return next, nil
@@ -117,10 +117,10 @@ func (generator *Generator) Close(ctx context.Context) error {
 		clientv3.OpDelete(generator.key+nodeOwnerKey),
 	).Commit()
 	if err != nil {
-		return fmt.Errorf("释放发号节点 %s 未确认: %w", generator.key, err)
+		return fmt.Errorf("release of generator node %s was not confirmed: %w", generator.key, err)
 	}
 	if !result.Succeeded {
-		return fmt.Errorf("发号节点 %s 占用已改变，拒绝释放", generator.key)
+		return fmt.Errorf("generator node %s ownership changed; refusing release", generator.key)
 	}
 	return nil
 }

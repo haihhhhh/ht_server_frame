@@ -39,7 +39,7 @@ func generateRPC(set *descriptorpb.FileDescriptorSet, sources []string, root *de
 	}
 	owner := gen.FilesByPath[root.GetName()]
 	if owner == nil {
-		return nil, fmt.Errorf("找不到协议目录的 Go 文件")
+		return nil, fmt.Errorf("Go file for the protocol catalog not found")
 	}
 	var services []rpcService
 	used := map[string]bool{"RPCCaller": true}
@@ -49,7 +49,7 @@ func generateRPC(set *descriptorpb.FileDescriptorSet, sources []string, root *de
 		}
 		for _, m := range file.Messages {
 			if m.GoIdent.GoName == "RPCCaller" {
-				return nil, fmt.Errorf("消息名称与 RPC 辅助冲突：RPCCaller")
+				return nil, fmt.Errorf("message name conflicts with RPC helper: RPCCaller")
 			}
 			used[m.GoIdent.GoName] = true
 		}
@@ -66,16 +66,16 @@ func generateRPC(set *descriptorpb.FileDescriptorSet, sources []string, root *de
 			if forward != "" && string(service.Desc.Name()) == forward {
 				for _, method := range service.Methods {
 					if method.GoName != string(method.Desc.Name()) {
-						return nil, fmt.Errorf("转发路由必须与 Go 方法名一致：%s.%s", forward, method.Desc.Name())
+						return nil, fmt.Errorf("forwarding route must match the Go method name: %s.%s", forward, method.Desc.Name())
 					}
 					switch method.GoName {
 					case "Base", "Application", "ForwardRequest", "Init", "AfterInit", "BeforeShutdown", "Shutdown":
-						return nil, fmt.Errorf("转发方法与组件字段或生命周期方法重名：%s.%s", forward, method.GoName)
+						return nil, fmt.Errorf("forwarding method conflicts with a component field or lifecycle method: %s.%s", forward, method.GoName)
 					}
 				}
 				for _, symbol := range []string{service.GoName + "Forwarder", "New" + service.GoName + "ForwardRequest"} {
 					if used[symbol] {
-						return nil, fmt.Errorf("转发入口名称重复：%s", symbol)
+						return nil, fmt.Errorf("duplicate forwarding entry point: %s", symbol)
 					}
 					used[symbol] = true
 				}
@@ -84,7 +84,7 @@ func generateRPC(set *descriptorpb.FileDescriptorSet, sources []string, root *de
 			}
 			name := service.GoName + "RPC"
 			if used[name] || used["New"+name] {
-				return nil, fmt.Errorf("RPC 辅助名称重复：%s", name)
+				return nil, fmt.Errorf("duplicate RPC helper name: %s", name)
 			}
 			used[name] = true
 			used["New"+name] = true
@@ -100,7 +100,7 @@ func generateRPC(set *descriptorpb.FileDescriptorSet, sources []string, root *de
 		}
 	}
 	if forward != "" {
-		return nil, fmt.Errorf("未找到要转发的协议服务：%s", forward)
+		return nil, fmt.Errorf("protocol service to forward not found: %s", forward)
 	}
 	output := gen.NewGeneratedFile(rpcFileName, owner.GoImportPath)
 	functions := template.FuncMap{

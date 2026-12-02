@@ -29,12 +29,12 @@ type Clock struct {
 
 func Open(ctx context.Context, client *clientv3.Client, key string) (*Clock, error) {
 	if client == nil || key == "" {
-		return nil, errors.New("业务时钟需要 etcd 客户端和配置路径")
+		return nil, errors.New("game clock requires an etcd client and a configuration path")
 	}
 	clock := &Clock{client: client, key: key, done: make(chan struct{})}
 	revision, err := clock.refresh(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("读取业务时钟配置: %w", err)
+		return nil, fmt.Errorf("read game clock configuration: %w", err)
 	}
 	watchCtx, cancel := context.WithCancel(context.Background())
 	clock.cancel = cancel
@@ -53,7 +53,7 @@ func (clock *Clock) At(real time.Time) time.Time { return real.Round(0).Add(cloc
 func (clock *Clock) SetOffset(ctx context.Context, offset time.Duration) error {
 	reply, err := clock.client.Put(ctx, clock.key, strconv.FormatInt(int64(offset), 10))
 	if err != nil {
-		return fmt.Errorf("写入业务时间偏移未确认: %w", err)
+		return fmt.Errorf("game clock offset write was not confirmed: %w", err)
 	}
 	clock.apply(reply.Header.Revision, offset)
 	return nil
@@ -77,7 +77,7 @@ func (clock *Clock) apply(revision int64, offset time.Duration) {
 func decode(value []byte) (time.Duration, error) {
 	n, err := strconv.ParseInt(string(value), 10, 64)
 	if err != nil {
-		return 0, errors.New("业务时间偏移不是有效的纳秒数")
+		return 0, errors.New("game clock offset must be a valid number of nanoseconds")
 	}
 	return time.Duration(n), nil
 }
@@ -110,7 +110,7 @@ func (clock *Clock) watch(ctx context.Context, revision int64) {
 				if event.Type != clientv3.EventTypeDelete {
 					value, err := decode(event.Kv.Value)
 					if err != nil {
-						slog.Error("忽略无效的业务时钟配置", "revision", event.Kv.ModRevision)
+						slog.Error("Ignoring invalid game clock configuration", "revision", event.Kv.ModRevision)
 						continue
 					}
 					offset = value

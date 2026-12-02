@@ -70,7 +70,7 @@ func buildCatalog(protoc, schema, root string, files []string, rpc bool, forward
 	}
 	catalog := messages[root]
 	if catalog == nil {
-		return nil, fmt.Errorf("协议目录消息不存在：%s", root)
+		return nil, fmt.Errorf("protocol catalog message not found: %s", root)
 	}
 	def := contracts.Definition{}
 	for _, groupField := range catalog.Field {
@@ -79,7 +79,7 @@ func buildCatalog(protoc, schema, root string, files []string, rpc bool, forward
 		}
 		group := messages[strings.TrimPrefix(groupField.GetTypeName(), ".")]
 		if group == nil || group.GetOptions().GetMapEntry() {
-			return nil, fmt.Errorf("无效协议分组：%s", groupField.GetName())
+			return nil, fmt.Errorf("invalid protocol group: %s", groupField.GetName())
 		}
 		for _, field := range group.Field {
 			if err := directoryField(field); err != nil {
@@ -87,7 +87,7 @@ func buildCatalog(protoc, schema, root string, files []string, rpc bool, forward
 			}
 			name := strings.TrimPrefix(field.GetTypeName(), ".")
 			if messages[name] == nil || messages[name].GetOptions().GetMapEntry() {
-				return nil, fmt.Errorf("无效消息类型：%s", name)
+				return nil, fmt.Errorf("invalid message type: %s", name)
 			}
 			def.Messages = append(def.Messages, contracts.Message{
 				ID:   uint16(groupField.GetNumber()*idsPerGroup + field.GetNumber()),
@@ -96,7 +96,7 @@ func buildCatalog(protoc, schema, root string, files []string, rpc bool, forward
 		}
 	}
 	if len(def.Messages) == 0 {
-		return nil, fmt.Errorf("协议目录为空：%s", root)
+		return nil, fmt.Errorf("empty protocol catalog: %s", root)
 	}
 	sources := map[string]bool{}
 	for _, file := range files {
@@ -109,7 +109,7 @@ func buildCatalog(protoc, schema, root string, files []string, rpc bool, forward
 		for _, service := range file.Service {
 			for _, method := range service.Method {
 				if method.GetClientStreaming() || method.GetServerStreaming() {
-					return nil, fmt.Errorf("不支持流式接口：%s.%s", service.GetName(), method.GetName())
+					return nil, fmt.Errorf("streaming methods are unsupported: %s.%s", service.GetName(), method.GetName())
 				}
 				def.Methods = append(def.Methods, contracts.Method{
 					Service:  service.GetName(),
@@ -133,7 +133,7 @@ func buildCatalog(protoc, schema, root string, files []string, rpc bool, forward
 		packageName = name
 	}
 	if !token.IsIdentifier(packageName) || token.Lookup(packageName).IsKeyword() {
-		return nil, fmt.Errorf("目录消息必须声明有效的 go_package：%s", root)
+		return nil, fmt.Errorf("catalog message must declare a valid go_package: %s", root)
 	}
 	layout, err := template.ParseFS(templateFiles, "templates/catalog.go.tmpl")
 	if err != nil {
@@ -182,7 +182,7 @@ func buildCatalog(protoc, schema, root string, files []string, rpc bool, forward
 
 func directoryField(field *descriptorpb.FieldDescriptorProto) error {
 	if field.GetNumber() < 1 || field.GetNumber() >= idsPerGroup || field.GetType() != descriptorpb.FieldDescriptorProto_TYPE_MESSAGE || field.GetLabel() == descriptorpb.FieldDescriptorProto_LABEL_REPEATED || field.OneofIndex != nil {
-		return fmt.Errorf("协议目录字段 %s 必须为编号 1—255 的普通消息字段", field.GetName())
+		return fmt.Errorf("protocol catalog field %s must be a regular message field numbered 1 to 255", field.GetName())
 	}
 	return nil
 }
@@ -204,5 +204,5 @@ func checkCatalogTarget(path string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("拒绝覆盖非生成文件：%s", path)
+	return fmt.Errorf("refusing to overwrite non-generated file: %s", path)
 }

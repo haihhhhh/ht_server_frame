@@ -36,5 +36,5 @@ func Panic(ctx context.Context, component string) {
 	if id := ID(ctx); ValidID(id) {
 		logger = logger.With(RequestIDField, id)
 	}
-	logger.ErrorContext(ctx, "执行发生异常", "component", component, "kind", "panic", "stack", string(debug.Stack()))
+	logger.ErrorContext(ctx, "Task panicked", "component", component, "kind", "panic", "stack", string(debug.Stack()))
 }

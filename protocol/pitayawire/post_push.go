@@ -54,7 +54,7 @@ func encodeLocalReply(ctx context.Context, encoded []byte) ([]byte, error) {
 func AttachPostPush(ctx context.Context, owner access.Identity, pushes []protocol.PushPacket) error {
 	reply, ok := ctx.Value(replyScopeKey{}).(*localReply)
 	if !ok || reply.RequestID == "" || len(reply.Pushes) != 0 {
-		return errors.New("当前请求无法附加响应后推送")
+		return errors.New("cannot attach a post-reply push to this request")
 	}
 	reply.Identity = owner
 	reply.Pushes = pushes
@@ -107,7 +107,7 @@ func (writer *replyWriter) ResponseMID(ctx context.Context, mid uint, value any,
 		}
 		route, ok := writer.pool.catalog.MessageName(push.MessageID)
 		if !ok {
-			return errors.New("附加推送的协议编号未登记")
+			return errors.New("post-reply push message ID is not registered")
 		}
 		if err := writer.NetworkEntity.Push(route, push.Payload); err != nil {
 			return err

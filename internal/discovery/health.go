@@ -60,7 +60,7 @@ func (d *Health) Check(ctx context.Context) bool {
 	d.checking = nil
 	d.mu.Unlock()
 	if changed {
-		slog.Warn("服务发现可用性变化", "available", ok)
+		slog.Warn("Service discovery availability changed", "available", ok)
 	}
 	return ok
 }

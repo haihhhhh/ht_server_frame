@@ -43,7 +43,7 @@ func (q *sendQueue) Write(data []byte) (int, error) {
 	}
 	if q.count >= q.cfg.MaxPendingMessages || int64(len(data)) > q.cfg.MaxPendingBytes-q.bytes {
 		q.mu.Unlock()
-		slog.Warn("关闭连接：待发条数或字节超过上限", "component", "send_queue")
+		slog.Warn("Closing connection: send queue limit exceeded", "component", "send_queue")
 		_ = q.Close()
 		return 0, *q.cfg.SlowConnectionError
 	}
@@ -84,7 +84,7 @@ drain:
 func (q *sendQueue) writeLoop() {
 	defer func() {
 		if recover() != nil {
-			slog.Error("发送循环异常，关闭连接", "component", "send_queue", "kind", "panic", "stack", string(debug.Stack()))
+			slog.Error("Send loop panicked; closing connection", "component", "send_queue", "kind", "panic", "stack", string(debug.Stack()))
 		}
 	}()
 	defer q.Close()
@@ -112,7 +112,7 @@ func (q *sendQueue) writeLoop() {
 				return
 			}
 			if err != nil {
-				slog.Warn("关闭连接：网络写入失败或超时；未送达消息不自动重发", "component", "send_queue")
+				slog.Warn("Closing connection after write failure or timeout; undelivered messages will not be retried", "component", "send_queue")
 				return
 			}
 		}

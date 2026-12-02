@@ -39,7 +39,7 @@ func run() error {
 	actions := flag.String("actions", "", "player.handle 同一连接执行的操作，例如 enter,add,current,leave；不能与 count 同用")
 	flag.Parse()
 	if *count < 1 || *count > 100 {
-		return fmt.Errorf("count 必须在 1 到 100 之间")
+		return fmt.Errorf("count must be between 1 and 100")
 	}
 	values := make([]string, *count)
 	for i := range values {
@@ -47,17 +47,17 @@ func run() error {
 	}
 	if *actions != "" {
 		if *route != "player.handle" || *count != 1 || len(*actions) > 1024 {
-			return fmt.Errorf("actions 仅用于 player.handle，count 必须为 1，长度不超过 1024")
+			return fmt.Errorf("actions requires player.handle, count 1 and a maximum length of 1024")
 		}
 		values = strings.Split(*actions, ",")
 		if len(values) > 100 {
-			return fmt.Errorf("actions 最多 100 项")
+			return fmt.Errorf("actions accepts at most 100 entries")
 		}
 		for _, action := range values {
 			switch action {
 			case "enter", "add", "current", "leave", "where":
 			default:
-				return fmt.Errorf("actions 只接受 enter、add、current、leave、where（集群归属查询）")
+				return fmt.Errorf("actions accepts only enter, add, current, leave and where (cluster ownership lookup)")
 			}
 		}
 	}
@@ -91,7 +91,7 @@ func run() error {
 			return nil, err
 		}
 		if len(ps) != 1 {
-			return nil, fmt.Errorf("预期单个协议包")
+			return nil, fmt.Errorf("expected a single protocol packet")
 		}
 		return ps[0], nil
 	}
@@ -103,7 +103,7 @@ func run() error {
 		return err
 	}
 	if p.Type != packet.Handshake {
-		return fmt.Errorf("握手类型错误")
+		return fmt.Errorf("unexpected handshake packet type")
 	}
 	if err = write(packet.HandshakeAck, nil); err != nil {
 		return err
@@ -151,7 +151,7 @@ func run() error {
 				continue
 			}
 			if p.Type != packet.Data {
-				return nil, fmt.Errorf("响应包类型错误")
+				return nil, fmt.Errorf("unexpected response packet type")
 			}
 			var m *message.Message
 			kind, _, headerErr := contracts.Header(p.Data)
@@ -168,24 +168,24 @@ func run() error {
 			}
 			if m.Type == message.Push {
 				if m.Err || m.Route != "ht.example.v1.Notification" {
-					return nil, fmt.Errorf("无法处理的推送路由：%s", m.Route)
+					return nil, fmt.Errorf("unhandled push route: %s", m.Route)
 				}
 				var notice protocol.Notification
 				if err := proto.Unmarshal(m.Data, &notice); err != nil {
 					return nil, err
 				}
-				fmt.Printf("收到服务端通知：%s\n", notice.Text)
+				fmt.Printf("Server notification: %s\n", notice.Text)
 				continue
 			}
 			if m.Type != message.Response || m.ID != id {
-				return nil, fmt.Errorf("响应编号或类型错误")
+				return nil, fmt.Errorf("unexpected response ID or type")
 			}
 			if m.Err {
 				var problem protos.Error
 				if err = proto.Unmarshal(m.Data, &problem); err != nil {
 					return nil, err
 				}
-				return nil, fmt.Errorf("请求失败: %s", problem.Code)
+				return nil, fmt.Errorf("request failed: %s", problem.Code)
 			}
 			return m.Data, nil
 		}
@@ -198,7 +198,7 @@ func run() error {
 	for i, value := range values {
 		data, err := call(*route, value, uint(i+2))
 		if err != nil {
-			return fmt.Errorf("第 %d 次请求失败: %w", i+1, err)
+			return fmt.Errorf("request %d failed: %w", i+1, err)
 		}
 		if *route == helloRoute || *route == greetingRoute {
 			var out protocol.HelloResponse
@@ -225,7 +225,7 @@ func run() error {
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("示例客户端退出", "error", err)
+		slog.Error("Example client exited", "error", err)
 		os.Exit(1)
 	}
 }

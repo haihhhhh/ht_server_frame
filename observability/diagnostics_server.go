@@ -108,7 +108,7 @@ func (server *DiagnosticsServer) Init(context.Context) error {
 	metricsEnabled.Store(true)
 	go func() {
 		if err := server.httpServer.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			Logger(context.Background()).Error("诊断监听停止")
+			Logger(context.Background()).Error("Diagnostics listener stopped")
 		}
 	}()
 	return nil

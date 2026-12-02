@@ -84,6 +84,6 @@ func Begin(ctx context.Context, server, route string) (context.Context, func(err
 			level = slog.LevelWarn
 			code = resultSlow
 		}
-		Logger(ctx).Log(ctx, level, "请求结束", "server", server, "route", route, "duration_ms", elapsed.Milliseconds(), resultField, code)
+		Logger(ctx).Log(ctx, level, "Request completed", "server", server, "route", route, "duration_ms", elapsed.Milliseconds(), resultField, code)
 	}
 }

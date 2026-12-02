@@ -31,7 +31,7 @@ func run() error {
 	flag.StringVar(&clusterConfig.Prefix, "prefix", clusterConfig.Prefix, "发现命名空间")
 	flag.Parse()
 	if *role != "gateway" && *role != "backend" {
-		return fmt.Errorf("role 必须为 gateway 或 backend")
+		return fmt.Errorf("role must be gateway or backend")
 	}
 	clusterConfig.Frontend = *role == "gateway"
 	cfg.ServerType = *role
@@ -52,7 +52,7 @@ func run() error {
 				return err
 			}
 		}
-		slog.Info("集群示例已开启测试账号认证", "role", *role)
+		slog.Info("Test account authentication enabled for cluster example", "role", *role)
 	}
 	p, err := app.NewPool(a, "echo", 2, 16, 64*1024)
 	if err != nil {
@@ -119,7 +119,7 @@ func run() error {
 	select {
 	case <-input:
 	case <-a.Done():
-		return fmt.Errorf("Pitaya 直接退出，未完成显式停止")
+		return fmt.Errorf("Pitaya exited before explicit shutdown completed")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -131,7 +131,7 @@ func run() error {
 }
 func main() {
 	if err := run(); err != nil {
-		slog.Error("集群示例退出", "error", err)
+		slog.Error("Cluster example exited", "error", err)
 		os.Exit(1)
 	}
 }
