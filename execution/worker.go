@@ -52,51 +52,14 @@ func (e *Executor[T]) run(d *domain[T]) {
 	}
 	for {
 		select {
-		case r, ok := <-d.queue:
+		case job, ok := <-d.queue:
 			if !ok {
 				return
 			}
-			e.mu.Lock()
-			d.bytes -= r.bytes
-			domainErr := d.err
-			e.mu.Unlock()
-			observeDuration(&e.queueWaitTotal, &e.queueWaitMax, time.Since(r.queuedAt))
-			rctx, rcancel := context.WithCancel(r.ctx)
-			unlink := context.AfterFunc(e.ctx, rcancel)
-			if e.ctx.Err() != nil {
-				rcancel()
-			}
-			parent, _ := r.ctx.Value(scopeKey{}).(*scope)
-			rctx = context.WithValue(rctx, scopeKey{}, &scope{e, d.key, parent})
-			out := result{err: domainErr}
-			if out.err == nil {
-				out.err = rctx.Err()
-			}
-			if out.err == nil {
-				e.executed.Add(1)
-				started := time.Now()
-				e.inflight.Add(1)
-				out.value, out.err = e.guarded(rctx, func() (any, error) {
-					return r.fn(rctx, state)
-				})
-				observeDuration(&e.executionTotal, &e.executionMax, time.Since(started))
-				e.inflight.Add(-1)
-				if errors.Is(out.err, ErrFaulted) {
-					e.failDomain(d, ErrFaulted)
-				}
-			} else {
-				e.skipped.Add(1)
-			}
-			unlink()
-			rcancel()
-			if out.err != nil {
-				e.failed.Add(1)
-			}
-			if r.reply != nil {
-				e.finished.Add(1)
-				r.reply <- out
-			} else {
-				e.finished.Add(1)
+			result := e.executeRequest(d, state, job)
+			e.finished.Add(1)
+			if job.reply != nil {
+				job.reply <- result
 			}
 		case scheduled := <-ticks:
 			e.mu.Lock()
@@ -106,25 +69,69 @@ func (e *Executor[T]) run(d *domain[T]) {
 				ticks = nil
 				continue
 			}
-			e.updates.Add(1)
-			delay := int64(time.Since(scheduled))
-			for old := e.updateDelay.Load(); delay > old; old = e.updateDelay.Load() {
-				if e.updateDelay.CompareAndSwap(old, delay) {
-					break
-				}
-			}
-			e.inflight.Add(1)
-			_, err := e.guarded(domainCtx, func() (any, error) {
-				return nil, e.opts.Update(domainCtx, state)
-			})
-			e.inflight.Add(-1)
-			if err != nil {
-				e.failed.Add(1)
-			}
-			if errors.Is(err, ErrFaulted) {
-				e.failDomain(d, ErrFaulted)
-			}
+			e.runUpdate(domainCtx, d, state, scheduled)
 		}
+	}
+}
+
+func (executor *Executor[T]) executeRequest(d *domain[T], state T, job request[T]) result {
+	executor.mu.Lock()
+	d.bytes -= job.bytes
+	out := result{err: d.err}
+	executor.mu.Unlock()
+	observeDuration(&executor.queueWaitTotal, &executor.queueWaitMax, time.Since(job.queuedAt))
+
+	ctx, cancel := context.WithCancel(job.ctx)
+	unlink := context.AfterFunc(executor.ctx, cancel)
+	if executor.ctx.Err() != nil {
+		cancel()
+	}
+	parent, _ := job.ctx.Value(scopeKey{}).(*scope)
+	ctx = context.WithValue(ctx, scopeKey{}, &scope{executor, d.key, parent})
+	if out.err == nil {
+		out.err = ctx.Err()
+	}
+	if out.err == nil {
+		executor.executed.Add(1)
+		started := time.Now()
+		executor.inflight.Add(1)
+		out.value, out.err = executor.guarded(ctx, func() (any, error) {
+			return job.fn(ctx, state)
+		})
+		observeDuration(&executor.executionTotal, &executor.executionMax, time.Since(started))
+		executor.inflight.Add(-1)
+		if errors.Is(out.err, ErrFaulted) {
+			executor.failDomain(d, ErrFaulted)
+		}
+	} else {
+		executor.skipped.Add(1)
+	}
+	unlink()
+	cancel()
+	if out.err != nil {
+		executor.failed.Add(1)
+	}
+	return out
+}
+
+func (executor *Executor[T]) runUpdate(ctx context.Context, d *domain[T], state T, scheduled time.Time) {
+	executor.updates.Add(1)
+	delay := int64(time.Since(scheduled))
+	for old := executor.updateDelay.Load(); delay > old; old = executor.updateDelay.Load() {
+		if executor.updateDelay.CompareAndSwap(old, delay) {
+			break
+		}
+	}
+	executor.inflight.Add(1)
+	_, err := executor.guarded(ctx, func() (any, error) {
+		return nil, executor.opts.Update(ctx, state)
+	})
+	executor.inflight.Add(-1)
+	if err != nil {
+		executor.failed.Add(1)
+	}
+	if errors.Is(err, ErrFaulted) {
+		executor.failDomain(d, ErrFaulted)
 	}
 }
 
