@@ -106,31 +106,37 @@ func (endpoint *Endpoint[Q, R]) Handle(ctx context.Context, req Q) (response R, 
 	ctx, cancel := context.WithTimeout(ctx, endpoint.app.cfg.RequestTimeout)
 	defer cancel()
 	result, err := host.Call(ctx, lifecycleHost, func(ctx context.Context) (R, error) {
-		if reflect.ValueOf(req).IsNil() {
-			return zero, execution.ErrInvalid
-		}
-		var identityErr error
-		switch endpoint.sessionPolicy {
-		case ClientSession:
-			ctx, identityErr = endpoint.app.SessionContext(ctx)
-		case OnlineRPCSession, DisconnectRPCSession:
-			ctx, identityErr = rpccontext.WithIncomingIdentity(ctx, endpoint.sessionPolicy == DisconnectRPCSession)
-		}
-		if identityErr != nil {
-			return zero, identityErr
-		}
-		v, err := endpoint.run(ctx, req)
-		if err != nil {
-			return zero, err
-		}
-		value, ok := v.(R)
-		if !ok || reflect.ValueOf(value).IsNil() {
-			return zero, host.ErrPanic
-		}
-		return value, nil
+		return endpoint.handleAdmitted(ctx, req)
 	})
 	if err != nil {
 		return zero, errorcode.Public(err)
 	}
 	return result, nil
+}
+
+// 宿主已为请求预留执行名额。在这里取得本次请求的身份，再调用注册的处理器。
+func (endpoint *Endpoint[Q, R]) handleAdmitted(ctx context.Context, req Q) (R, error) {
+	var zero R
+	if reflect.ValueOf(req).IsNil() {
+		return zero, execution.ErrInvalid
+	}
+	var err error
+	switch endpoint.sessionPolicy {
+	case ClientSession:
+		ctx, err = endpoint.app.SessionContext(ctx)
+	case OnlineRPCSession, DisconnectRPCSession:
+		ctx, err = rpccontext.WithIncomingIdentity(ctx, endpoint.sessionPolicy == DisconnectRPCSession)
+	}
+	if err != nil {
+		return zero, err
+	}
+	rawResponse, err := endpoint.run(ctx, req)
+	if err != nil {
+		return zero, err
+	}
+	response, ok := rawResponse.(R)
+	if !ok || reflect.ValueOf(response).IsNil() {
+		return zero, host.ErrPanic
+	}
+	return response, nil
 }
