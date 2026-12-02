@@ -30,8 +30,36 @@ type generationMarker struct {
 	GeneratedBy string `json:"generated_by"`
 }
 
-// 让 protoc 解析语法和导入；此处只读取官方描述数据，不另写 proto 文本解析器。
 func buildCatalog(protoc, schema, root string, files []string, rpc bool, forward string) (map[string][]byte, error) {
+	set, err := readProtocolDescriptors(protoc, schema, files)
+	if err != nil {
+		return nil, err
+	}
+	definition, catalogFile, err := collectCatalogDefinition(set, root, files)
+	if err != nil {
+		return nil, err
+	}
+	result, err := renderCatalog(definition, catalogFile.GetOptions().GetGoPackage(), root)
+	if err != nil {
+		return nil, err
+	}
+	if !rpc {
+		return result, nil
+	}
+	var inputs []string
+	for _, file := range files {
+		inputs = append(inputs, filepath.Base(file))
+	}
+	rpcData, err := generateRPC(set, inputs, catalogFile, forward)
+	if err != nil {
+		return nil, err
+	}
+	result[rpcFileName] = rpcData
+	return result, nil
+}
+
+// 让 protoc 解析语法和导入；生成工具只读取官方描述数据。
+func readProtocolDescriptors(protoc, schema string, files []string) (*descriptorpb.FileDescriptorSet, error) {
 	temp, err := os.MkdirTemp("", generatorName+"-")
 	if err != nil {
 		return nil, err
@@ -50,6 +78,10 @@ func buildCatalog(protoc, schema, root string, files []string, rpc bool, forward
 	if err = proto.Unmarshal(data, &set); err != nil {
 		return nil, err
 	}
+	return &set, nil
+}
+
+func collectCatalogDefinition(set *descriptorpb.FileDescriptorSet, root string, files []string) (contracts.Definition, *descriptorpb.FileDescriptorProto, error) {
 	messages := map[string]*descriptorpb.DescriptorProto{}
 	owners := map[string]*descriptorpb.FileDescriptorProto{}
 	var index func(string, []*descriptorpb.DescriptorProto, *descriptorpb.FileDescriptorProto)
@@ -70,24 +102,24 @@ func buildCatalog(protoc, schema, root string, files []string, rpc bool, forward
 	}
 	catalog := messages[root]
 	if catalog == nil {
-		return nil, fmt.Errorf("protocol catalog message not found: %s", root)
+		return contracts.Definition{}, nil, fmt.Errorf("protocol catalog message not found: %s", root)
 	}
 	def := contracts.Definition{}
 	for _, groupField := range catalog.Field {
 		if err := directoryField(groupField); err != nil {
-			return nil, err
+			return contracts.Definition{}, nil, err
 		}
 		group := messages[strings.TrimPrefix(groupField.GetTypeName(), ".")]
 		if group == nil || group.GetOptions().GetMapEntry() {
-			return nil, fmt.Errorf("invalid protocol group: %s", groupField.GetName())
+			return contracts.Definition{}, nil, fmt.Errorf("invalid protocol group: %s", groupField.GetName())
 		}
 		for _, field := range group.Field {
 			if err := directoryField(field); err != nil {
-				return nil, err
+				return contracts.Definition{}, nil, err
 			}
 			name := strings.TrimPrefix(field.GetTypeName(), ".")
 			if messages[name] == nil || messages[name].GetOptions().GetMapEntry() {
-				return nil, fmt.Errorf("invalid message type: %s", name)
+				return contracts.Definition{}, nil, fmt.Errorf("invalid message type: %s", name)
 			}
 			def.Messages = append(def.Messages, contracts.Message{
 				ID:   uint16(groupField.GetNumber()*idsPerGroup + field.GetNumber()),
@@ -96,7 +128,7 @@ func buildCatalog(protoc, schema, root string, files []string, rpc bool, forward
 		}
 	}
 	if len(def.Messages) == 0 {
-		return nil, fmt.Errorf("empty protocol catalog: %s", root)
+		return contracts.Definition{}, nil, fmt.Errorf("empty protocol catalog: %s", root)
 	}
 	sources := map[string]bool{}
 	for _, file := range files {
@@ -109,7 +141,7 @@ func buildCatalog(protoc, schema, root string, files []string, rpc bool, forward
 		for _, service := range file.Service {
 			for _, method := range service.Method {
 				if method.GetClientStreaming() || method.GetServerStreaming() {
-					return nil, fmt.Errorf("streaming methods are unsupported: %s.%s", service.GetName(), method.GetName())
+					return contracts.Definition{}, nil, fmt.Errorf("streaming methods are unsupported: %s.%s", service.GetName(), method.GetName())
 				}
 				def.Methods = append(def.Methods, contracts.Method{
 					Service:  service.GetName(),
@@ -120,14 +152,17 @@ func buildCatalog(protoc, schema, root string, files []string, rpc bool, forward
 			}
 		}
 	}
-	if _, err = contracts.New(def); err != nil {
-		return nil, err
+	if _, err := contracts.New(def); err != nil {
+		return contracts.Definition{}, nil, err
 	}
 	sort.Slice(def.Messages, func(i, j int) bool { return def.Messages[i].ID < def.Messages[j].ID })
 	sort.Slice(def.Methods, func(i, j int) bool {
 		return def.Methods[i].Service+"."+def.Methods[i].Name < def.Methods[j].Service+"."+def.Methods[j].Name
 	})
-	goPackage := owners[root].GetOptions().GetGoPackage()
+	return def, owners[root], nil
+}
+
+func renderCatalog(definition contracts.Definition, goPackage, root string) (map[string][]byte, error) {
 	packageName := filepath.Base(goPackage)
 	if _, name, ok := strings.Cut(goPackage, ";"); ok {
 		packageName = name
@@ -147,7 +182,7 @@ func buildCatalog(protoc, schema, root string, files []string, rpc bool, forward
 	}{
 		Header:     generatedGoHeader,
 		Package:    packageName,
-		Definition: def,
+		Definition: definition,
 	}); err != nil {
 		return nil, err
 	}
@@ -160,24 +195,12 @@ func buildCatalog(protoc, schema, root string, files []string, rpc bool, forward
 		contracts.Definition
 	}{
 		generationMarker: generationMarker{GeneratedBy: generatorName},
-		Definition:       def,
+		Definition:       definition,
 	}, "", "  ")
 	if err != nil {
 		return nil, err
 	}
-	result := map[string][]byte{"catalog.gen.go": goData, "catalog.json": append(jsonData, '\n')}
-	if rpc {
-		var inputs []string
-		for _, file := range files {
-			inputs = append(inputs, filepath.Base(file))
-		}
-		rpcData, err := generateRPC(&set, inputs, owners[root], forward)
-		if err != nil {
-			return nil, err
-		}
-		result[rpcFileName] = rpcData
-	}
-	return result, nil
+	return map[string][]byte{"catalog.gen.go": goData, "catalog.json": append(jsonData, '\n')}, nil
 }
 
 func directoryField(field *descriptorpb.FieldDescriptorProto) error {
