@@ -15,24 +15,7 @@ func Login(ctx context.Context, manager *access.Manager, pool session.SessionPoo
 		return access.Identity{}, access.ErrUnauthenticated
 	}
 	id, err := manager.AuthenticateAndBind(ctx, client.ID(), verify, func(uid string) error {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		if pool.GetSessionByID(client.ID()) == nil {
-			return access.ErrUnauthenticated
-		}
-		// 同一连接重复登录同一账号时，原生 Bind 只能调用一次。
-		if client.UID() == uid {
-			return nil
-		}
-		if client.UID() != "" {
-			return access.ErrForbidden
-		}
-		if err := client.Bind(ctx, uid); err != nil {
-			client.Close()
-			return err
-		}
-		return nil
+		return bindPitayaSession(ctx, pool, client, uid)
 	})
 	if err != nil {
 		return access.Identity{}, err
@@ -44,6 +27,27 @@ func Login(ctx context.Context, manager *access.Manager, pool session.SessionPoo
 		return access.Identity{}, access.ErrUnauthenticated
 	}
 	return id, nil
+}
+
+// 相同连接重复登录同一账号时沿用绑定。连接已关联其他账号时，不能覆盖这份身份。
+func bindPitayaSession(ctx context.Context, pool session.SessionPool, client session.Session, uid string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if pool.GetSessionByID(client.ID()) == nil {
+		return access.ErrUnauthenticated
+	}
+	if client.UID() == uid {
+		return nil
+	}
+	if client.UID() != "" {
+		return access.ErrForbidden
+	}
+	if err := client.Bind(ctx, uid); err != nil {
+		client.Close()
+		return err
+	}
+	return nil
 }
 
 // CloseReplaced 先撤销指定代次的绑定，再踢掉旧连接。关闭回调因此不会触发真正下线。
