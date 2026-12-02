@@ -29,53 +29,54 @@ type limitedWS struct {
 	done        chan struct{}
 	stop        sync.Once
 	running     atomic.Bool
-	address     string
+	config      Config
+	upgrader    websocket.Upgrader
 }
 
 // New 在升级连接时设置读取上限，并为每个 Pitaya 连接装配独立发送队列。
 func New(cfg Config) (acceptor.Acceptor, error) {
-	address := cfg.Address
-	l, err := net.Listen("tcp", address)
+	listener, err := net.Listen("tcp", cfg.Address)
 	if err != nil {
 		return nil, err
 	}
-	w := &limitedWS{
-		listener:    l,
+	wsAcceptor := &limitedWS{
+		config:      cfg,
+		listener:    listener,
 		connections: make(chan acceptor.PlayerConn),
 		done:        make(chan struct{}),
-		address:     address,
-	}
-	// 保留官方接入器的 Origin 行为；生产跨域策略仍需独立配置。
-	u := websocket.Upgrader{
-		ReadBufferSize:  4096,
-		WriteBufferSize: 4096,
-		CheckOrigin: func(*http.Request) bool {
-			return true
+		// 沿用官方接入器的 Origin 行为。
+		upgrader: websocket.Upgrader{
+			ReadBufferSize:  4096,
+			WriteBufferSize: 4096,
+			CheckOrigin:     func(*http.Request) bool { return true },
 		},
 	}
-	w.server = &http.Server{
+	wsAcceptor.server = &http.Server{
 		ReadHeaderTimeout: 5 * time.Second,
 		MaxHeaderBytes:    16 * 1024,
-		Handler: http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-			conn, err := u.Upgrade(rw, r, nil)
-			if err != nil {
-				return
-			}
-			conn.SetReadLimit(cfg.MaxMessageBytes)
-			player, err := acceptor.NewWSConn(conn)
-			if err != nil {
-				_ = conn.Close()
-				return
-			}
-			out := newSendQueue(player, cfg)
-			select {
-			case w.connections <- out:
-			case <-w.done:
-				_ = out.Close()
-			}
-		}),
+		Handler:           wsAcceptor,
 	}
-	return w, nil
+	return wsAcceptor, nil
+}
+
+// HTTP 升级成功后，将带独立发送队列的连接交给 Pitaya。停服期间尚未交出的连接在此关闭。
+func (w *limitedWS) ServeHTTP(writer http.ResponseWriter, req *http.Request) {
+	connection, err := w.upgrader.Upgrade(writer, req, nil)
+	if err != nil {
+		return
+	}
+	connection.SetReadLimit(w.config.MaxMessageBytes)
+	playerConnection, err := acceptor.NewWSConn(connection)
+	if err != nil {
+		_ = connection.Close()
+		return
+	}
+	queuedConnection := newSendQueue(playerConnection, w.config)
+	select {
+	case w.connections <- queuedConnection:
+	case <-w.done:
+		_ = queuedConnection.Close()
+	}
 }
 
 func (w *limitedWS) ListenAndServe() {
@@ -95,7 +96,7 @@ func (w *limitedWS) GetAddr() string {
 	return w.listener.Addr().String()
 }
 func (w *limitedWS) GetConfiguredAddress() string {
-	return w.address
+	return w.config.Address
 }
 func (w *limitedWS) GetConnChan() chan acceptor.PlayerConn {
 	return w.connections
