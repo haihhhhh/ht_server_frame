@@ -32,11 +32,11 @@ func run() error {
 		return err
 	}
 	addr := flag.String("url", "ws://127.0.0.1:3250/", "服务地址")
-	route := flag.String("route", "echo.handle", "接口名称；hello.handle 使用独立消息类型，counter.handle 返回整数，其余为通用字符串")
-	value := flag.String("value", "hello", "消息文本或测试计数器 key")
-	ticket := flag.String("ticket", "", "可选本机测试凭据；先登录再请求")
+	route := flag.String("route", "echo.handle", "目标接口。随仓集群示例提供 echo.handle；其他业务接口需要服务端自行注册")
+	value := flag.String("value", "hello", "发送给目标接口的值。echo.handle 会将这段文本转发给后端")
+	ticket := flag.String("ticket", "", "集群示例启用 -test-auth 时填写，客户端先调用 login.handle 再请求目标接口")
 	count := flag.Int("count", 1, "同一连接上顺序调用目标接口的次数，范围 1 到 100；失败即停止，不重试")
-	actions := flag.String("actions", "", "player.handle 同一连接执行的操作，例如 enter,add,current,leave；不能与 count 同用")
+	actions := flag.String("actions", "", "仅用于自行实现 player.handle 的服务端，例如 enter,add,current,leave；要求 count 为 1")
 	flag.Parse()
 	if *count < 1 || *count > 100 {
 		return fmt.Errorf("count must be between 1 and 100")
