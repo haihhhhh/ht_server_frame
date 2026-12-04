@@ -3,7 +3,7 @@
 | 读代码时从哪里开始 | 谁负责什么 |
 | --- | --- |
 | [App 装配](../../app/pitaya_transport.go) | 框架创建 Pitaya 实例，配置 WebSocket、消息大小、协议收发、NATS 和 etcd。连接进入后，Pitaya 管理 Agent、Session、路由与内部 RPC。 |
-| [业务入口](../../app/endpoint.go) | Pitaya 调用项目注册的 Handler 或 Remote。两者都用 `app.HandleRequest` 处理请求，由 `app.SessionPolicy` 指定所需身份。框架检查并发上限、给处理函数设置截止时间，并统一转换错误。业务函数需配合取消；超过期限不会强杀正在执行的代码。[会话规则选择](../implementation/service-identity-guide.md) |
+| [业务入口](../../app/endpoint.go) | Pitaya 按路由调用项目登记的方法。模板在需要框架管理的入口显式调用 `app.HandleRequest`，由 `app.SessionPolicy` 指定所需身份。框架检查并发上限、设置截止时间并转换错误；正在执行的业务函数需配合取消。仅登记 Handler 或 Remote 不会自动加上这些检查。[会话规则选择](../implementation/service-identity-guide.md) |
 | [执行队列](../../execution/executor.go)和[保存队列](../../persistence/queue.go) | 前者能让同一 key 的任务在一个进程内顺序执行；后者执行项目提交的写入函数并回报结果。项目决定什么数据需要一起处理。 |
 | [业务时钟](../../gameclock/clock.go)与[发号器](../../idgen/generator.go) | 业务时钟可调整游戏时间。雪花 ID 使用实际时间和独占节点号，业务拨钟不会改变发号顺序。 |
 | [协议](../../protocol/catalog.go)与[配置表](../../tables/tables.go) | 客户端和服务端按同一份协议目录收发数字消息。服务加载并校验整套配置表，业务在一次请求内使用同一版。 |
@@ -13,8 +13,9 @@
 flowchart LR
     Input["客户端消息或服务间 RPC"] --> Pitaya["Pitaya 按路由找到组件"]
     Pitaya --> Handler["项目注册的 Handler 或 Remote"]
-    Handler --> Guard["app.HandleRequest 检查准入与身份"]
+    Handler -->|模板受框架管理的入口| Guard["app.HandleRequest 按策略检查"]
     Guard --> Business["项目业务方法"]
+    Handler -->|直接使用原生组件| Business
     Business -->|按需要| Queue["本进程的执行或保存队列"]
 ```
 
@@ -48,8 +49,8 @@ flowchart TB
 ```
 
 1. **gateway 创建连接管理器。** 它把同一个 `connectionManager` 放进 `host.Entry{Name: "connections", Module: connectionManager}`，交给 `runtime.NewApp`。管理器提供了 `Init(context.Context) error` 和 `Close() error`，所以可以赋给 `Entry.Module`。框架保存条目时会复制这条记录，里面的指针仍指向 gateway 创建的管理器。[gateway 装配入口](https://github.com/haihhhhh/ht_server_game_template/blob/master/servers/gateway/server.go) · [Entry 和 Module 定义](../../host/host.go)
-2. **App 确定启动顺序。** 构造 App 时通过 `host.ValidateModules` 校验项目条目，此时尚未创建 Host。`App.Start` 加入 `ht.transport` 和已登记的执行组，把项目模块名列为 `ht.transport` 的依赖，再用完整清单创建唯一的 Host，因此 `connections` 一定先于 `ht.transport` 启动。[App 的构造与启动](../../app/app.go)
+2. **App 确定启动顺序。** `newApp` 用 `host.ValidateModules` 校验项目条目。调用 `App.Start` 时，`prepareHostForStart` 将 `ht.transport` 和执行组加入清单，再调用 `host.Create` 创建唯一的宿主，返回给 `App.Start` 执行 `Host.Start(ctx)`。`ht.transport` 依赖全部项目模块，所以 `connections` 先启动。[App 的构造与启动](../../app/app.go)
 3. **Host 依次调用 `entry.Module.Init(ctx)`。** 对 `connections`，这一行进入连接管理器，准备在线连接索引和四条断线队列。对 `ht.transport`，同一行进入 `pitayaTransport.Init`。每个模块成功启动后才记入 `initialized`，正常停服时按相反顺序关闭。[Host 的启停循环](../../host/host.go) · [连接管理器](https://github.com/haihhhhh/ht_server_game_template/blob/master/servers/gateway/internal/connection/connection_manager.go)
-4. **传输模块装配并启动 Pitaya。** 它把 NATS RPC、etcd 服务发现、协议编解码和 WebSocket 接入交给 Pitaya 的 builder。随后用 `Build()` 得到原生实例，保存到 `App.native`，安装先前登记的 Handler 和 Remote，再启动原生实例。gateway 的服务发现完成 `AfterInit` 时发出就绪信号，传输模块的 `Init` 才返回。Host 等所有条目初始化完毕后进入 `Ready`。[传输模块](../../app/pitaya_transport.go) · [就绪信号](../../internal/discovery/ready.go)
+4. **传输模块装配并启动 Pitaya。** 它把 NATS RPC、etcd 服务发现、协议编解码和 WebSocket 接入交给 Pitaya 的 builder。随后用 `Build()` 得到原生实例，保存到 `App.native`。`application.registry.Install` 将 `App.Register` 收到的组件交给 Pitaya 的 `Register`，将 `App.RegisterRemote` 收到的组件交给 Pitaya 的 `RegisterRemote`。安装完成后才调用原生 `Start()`。gateway 的服务发现完成 `AfterInit` 时发出就绪信号，传输模块的 `Init` 才返回。Host 等所有条目初始化完毕后进入 `Ready`。[传输模块](../../app/pitaya_transport.go) · [就绪信号](../../internal/discovery/ready.go)
 
-读启动代码时，可以看调用方区分两种登记。把连接管理器放入 `host.Entry`，由 **Host** 在启动和停服时调用它。把 `handler.Account` 交给 `gatewayApp.Register`，由 **Pitaya** 在收到 `Account.Login` 请求时调用它。[组件登记](../../app/component.go) · [安装到 Pitaya](../../app/internal/registration/registry.go)
+例如，`host.Entry` 里的连接管理器由 Host 调用 `Init` 和 `Close`。`gatewayApp.Register` 登记的 `handler.Account` 接收客户端的 `Account.Login`；`gatewayApp.RegisterRemote` 登记的 `connection.ConnectionRPC` 接收其他服务的 `Connections.Push` 等 RPC。这些请求到达时均由 Pitaya 找到对应的方法。[组件登记](../../app/component.go) · [安装到 Pitaya](../../app/internal/registration/registry.go)

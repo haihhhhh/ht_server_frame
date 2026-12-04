@@ -37,7 +37,7 @@ sequenceDiagram
     G-->>C: 返回结果
 ```
 
-上图是首次登录到进入角色的常见路径。`App.Login` 调用项目提供的验证函数，模板的 gateway 用该函数向 account 验证凭据，成功后才绑定当前 Session。随后网关调用 `ConnectionManager.ConfirmBackendBindings`，让 account 确认这条连接。如果玩家已有 game 归属，也会请原 game 确认。已登录接口通过 `app.HandleRequest` 检查当前连接，后端的受保护 Remote 检查业务身份，项目还会核对账号、角色和当前分配。[身份传递](../implementation/service-identity-guide.md)
+上图是首次登录到进入角色的常见路径。`App.Login` 调用项目提供的验证函数，模板的 gateway 用该函数向 account 验证凭据，成功后才绑定当前 Session。随后登录处理器用 `App.SessionContext` 取得当前连接的身份，再调用[连接管理器的 `ConfirmBackendBindings`](https://github.com/haihhhhh/ht_server_game_template/blob/master/servers/gateway/internal/connection/login.go)，让 account 确认这条连接。该方法定义在 `*connection.Manager` 上。如果玩家已有 game 归属，也会请原 game 确认。已登录接口通过 `app.HandleRequest` 检查当前连接，后端的受保护 Remote 检查业务身份，项目还会核对账号、角色和当前分配。[身份传递](../implementation/service-identity-guide.md)
 
 ## 重连与断线
 
