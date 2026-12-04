@@ -1,5 +1,7 @@
 # 下一大版本 TODO
 
+**简体中文** · [English](TODO.en.md)
+
 这份清单适用于框架和[游戏服务端模板](https://github.com/haihhhhh/ht_server_game_template)。已排入下一版的工作、等待业务场景的设计和发版前的验证分开记录。这里没有承诺发布日期。
 
 ## 优先做什么

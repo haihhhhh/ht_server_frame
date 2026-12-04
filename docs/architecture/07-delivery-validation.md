@@ -1,5 +1,7 @@
 # 构建与运行
 
+**简体中文** · [English](07-delivery-validation.en.md)
+
 ## 构建框架和示例
 
 使用 `go.mod` 声明的 Go 1.27.2。在仓库根目录执行 `go mod download`。只使用框架库时可直接导入所需包；要构建整个仓库，先按[协议示例](../../examples/protocol/README.md)安装固定版本的生成工具，并运行对应平台的 `Generate-Protocol` 脚本。Windows 可在完成协议生成后执行：

@@ -1,5 +1,7 @@
 # Windows 本地 NATS / etcd
 
+**简体中文** · [English](local-services.en.md)
+
 [Test-LocalServices.ps1](../../scripts/Test-LocalServices.ps1) 为框架的回环示例启动一个 NATS 和一个 etcd。这里使用无认证的本机 NATS。运行游戏模板时，同一端口只能启动一个 NATS 实例，请改用模板的用户配置。[模板的 NATS 启动说明](https://github.com/haihhhhh/ht_server_game_template/blob/master/docs/nats.md)
 
 ## 固定版本与来源

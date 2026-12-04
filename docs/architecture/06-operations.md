@@ -1,5 +1,7 @@
 # 运行日志、指标与诊断
 
+**简体中文** · [English](06-operations.en.md)
+
 | 要观察什么 | 使用入口 |
 | --- | --- |
 | 某次请求经过哪些服务 | 接收端的 `app.HandleRequest` 和出站 RPC 都使用 `observability.Begin`。同一请求复用 Pitaya 传播的 `request_id`，结束日志带服务、接口、用时和结果。 |

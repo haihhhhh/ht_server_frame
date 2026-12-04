@@ -1,5 +1,7 @@
 # 状态保存与扩容
 
+**简体中文** · [English](10-state-saving.en.md)
+
 模板中的玩家、账号和公共 Boss 都由指定进程持有在线状态。Pitaya 提供当前发现的节点列表，`placement.Registry` 把业务范围、节点 ID 和本次分配编号存在独立的 etcd 键中。MySQL 保存项目业务数据。模板由 account 创建角色基础档案；game 首次进入该角色时初始化玩法数据，以后进入时再恢复组件。
 
 ## 首次进入和再次进入

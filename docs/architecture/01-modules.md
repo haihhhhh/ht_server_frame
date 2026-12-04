@@ -1,5 +1,7 @@
 # 模块分工
 
+**简体中文** · [English](01-modules.en.md)
+
 | 读代码时从哪里开始 | 谁负责什么 |
 | --- | --- |
 | [App 装配](../../app/pitaya_transport.go) | 框架创建 Pitaya 实例，配置 WebSocket、消息大小、协议收发、NATS 和 etcd。连接进入后，Pitaya 管理 Agent、Session、路由与内部 RPC。 |

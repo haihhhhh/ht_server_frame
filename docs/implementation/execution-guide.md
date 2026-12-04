@@ -1,5 +1,7 @@
 # 在进程内顺序执行任务
 
+**简体中文** · [English](execution-guide.en.md)
+
 使用 `execution.New[T]` 创建一个执行器，并提供 `Options[T]` 中的名称、`Init`、初始化期限、最大 key 数、每个 key 的排队数量与字节上限。需要定时任务时，同时提供 `Update` 与正的 `UpdateInterval`。通过 App 注册网络端点的例子见[模块分工](../architecture/01-modules.md)。
 
 ## key、初始化与排队

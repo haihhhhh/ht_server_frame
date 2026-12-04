@@ -1,5 +1,7 @@
 # NATS 服务认证与业务身份
 
+**简体中文** · [English](service-identity-guide.en.md)
+
 在 NATS 上为每个环境配置独立的 account，为各服务配置专用凭据。同一环境中的服务互相信任。框架回环示例允许匿名 NATS；运行配套游戏模板时，按模板的 `docs/nats.md` 设置各服务凭据。
 
 Handler 和 Remote 在各自的处理方法里调用 `app.HandleRequest(ctx, application, route, policy, req, handler)`。第四个参数使用 `app.SessionPolicy`，按这个入口需要的身份选择。

@@ -1,5 +1,7 @@
 # 登录、重连与服务调用
 
+**简体中文** · [English](03-session-rpc.en.md)
+
 ```mermaid
 sequenceDiagram
     participant C as 客户端

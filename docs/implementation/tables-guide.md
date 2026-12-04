@@ -1,5 +1,7 @@
 # 配置表加载与版本快照
 
+**简体中文** · [English](tables-guide.en.md)
+
 `tables` 是可选的纯标准库模块，服务启动时加载导表产物，不运行 Excel 或 Luban。框架不定义业务表结构、JSON/二进制格式或生成类型；这些由接入项目的 Decode、Validate 和 Clone 提供。
 
 ## 输入与约束

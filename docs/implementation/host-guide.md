@@ -1,5 +1,7 @@
 # 宿主接入
 
+**简体中文** · [English](host-guide.en.md)
+
 `host.Create(host.Options{MaxInFlight: 128, Modules: entries})` 创建宿主，128 是这个例子的并发上限。每个 `host.Entry` 提供唯一的 `Name`、所依赖模块的 `DependsOn` 和 `Module`。重复名称、缺少依赖、依赖环和无效容量都会返回错误。
 
 ## 模块启动

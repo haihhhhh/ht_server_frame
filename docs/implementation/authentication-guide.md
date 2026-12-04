@@ -1,5 +1,7 @@
 # 登录与当前连接
 
+**简体中文** · [English](authentication-guide.en.md)
+
 网关启动前调用 `App.ConfigureAuthentication(access.Options)` 设置 `ScopeLocal`、重复登录策略和连接容量。重复登录可选择 `RejectNew` 或 `ReplaceOld`，游戏模板使用后者。
 
 1. 网关登录处理器检查请求字段和长度，调用 `App.Login(ctx, verify)`。框架检查当前连接后调用 `verify(ctx)`。验证函数由项目实现。模板直接使用已解码的 `LoginReq`，将非零数字渠道 ID 和登录资料发送给 account。框架无需了解渠道、用户名或平台票据。验证成功并返回可信 UID 后，框架才把该 UID 绑定到当前 Pitaya 前端 Session。

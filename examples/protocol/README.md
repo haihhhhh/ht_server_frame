@@ -1,5 +1,7 @@
 # 样板协议
 
+**简体中文** · [English](README.en.md)
+
 ## 共同编号与接口声明
 
 schema/catalog.proto 用目录消息定义分组，不把目录作为实际网络包装：

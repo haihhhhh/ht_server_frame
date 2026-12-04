@@ -1,5 +1,7 @@
 # 回环集群示例
 
+**简体中文** · [English](cluster-guide.en.md)
+
 `examples/cluster` 使用 Pitaya、NATS 和 etcd。客户端向网关发送 `echo.handle`，网关再调用后端的 `backend.echo.handle`。
 
 本机和内网部署共用 `app.NewCluster(cfg, clusterConfig, modules...)`。网关默认监听 `127.0.0.1:3250`；需要向局域网提供连接时，将 `cfg.Address` 设为网关实际的局域网 IP 和端口。NATS、etcd 的连接地址独立配置，使用回环或私网 IP 字面量，当前不接受服务 DNS 名。

@@ -1,5 +1,7 @@
 # ht_server_frame
 
+**简体中文** · [English](README.en.md)
+
 用 Go 搭建多进程游戏服务端。框架基于 Pitaya v2.11.24，客户端通过 WebSocket 连接网关，各服务通过 NATS RPC 通信，节点通过 etcd 发现彼此。游戏可以自行划分服务，例如把玩家放在 game、把多人共同攻击的 Boss 放在 world。
 
 框架解决三个接入问题：

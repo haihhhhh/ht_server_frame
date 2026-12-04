@@ -1,5 +1,7 @@
 # 日志、指标和诊断端点
 
+**简体中文** · [English](observability-guide.en.md)
+
 应用启动前用 `slog.SetDefault` 设置项目日志器。框架启动时会把 Pitaya 日志交给同一个处理器，沿用项目的级别、格式和输出位置，并用 `component=pitaya` 标明来源。若在框架启动前调用 Pitaya 功能（例如初始化 Jaeger），在设置默认日志器后先调用一次 `observability.UsePitayaLogger()`。
 
 ## 跟踪一条请求
