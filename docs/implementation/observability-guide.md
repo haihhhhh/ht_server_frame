@@ -30,4 +30,4 @@
 
 自建 `host.Host` 和执行器时，可以用 `observability.New(handler, h, groups)` 创建 Reporter，从项目自己的诊断循环显式调用 `Sample(ctx)`。它输出 `host_status` 和各组的 `execution_stats`，耗时字段按纳秒计。注册至多 64 个有固定名称的组；并发采样会返回忙，输出端阻塞会占用本次采样调用。队列统计与 Prometheus 操作直方图分别描述排队情况和操作耗时。
 
-模板中 Prometheus 抓取配置、Grafana 看板和示例告警位于 `ops/monitoring/`，接入步骤见模板的 `docs/observability.md`。
+模板的[监控目录](https://github.com/haihhhhh/ht_server_game_template/tree/master/ops/monitoring)包含 Prometheus 抓取配置、Grafana 看板和示例告警。[监控接入步骤](https://github.com/haihhhhh/ht_server_game_template/blob/master/docs/observability.md)

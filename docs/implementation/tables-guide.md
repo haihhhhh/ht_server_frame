@@ -49,4 +49,4 @@ Close 清除模块持有的快照引用，后续 Snapshot 返回 ErrNotReady；�
 
 用 `Reload(ctx, source, manifest)` 重载当前进程的配置，传入独立的新包目录及其清单。准备期间仍可读取原快照；同时发起另一次重载会得到 `ErrReloading`。全部校验成功后一次替换，任何一步失败都保留旧版。
 
-模板的 game 在控制台接收 `reload-tables <完整配置包目录>`。在 `common/gamedata/load.go` 中查看模板的解码、校验和只读 Clone 配置。每个 game 进程独立执行该命令。
+模板的 game 在控制台接收 `reload-tables <完整配置包目录>`。在[模板的配置装配](https://github.com/haihhhhh/ht_server_game_template/blob/master/common/gamedata/load.go)中查看解码、校验和只读 Clone 配置；[等级表扩展](https://github.com/haihhhhh/ht_server_game_template/blob/master/common/gamedata/level.go)展示怎样预先建立按总经验查等级的索引。每个 game 进程独立执行该命令。

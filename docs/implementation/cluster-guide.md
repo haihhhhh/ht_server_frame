@@ -2,7 +2,7 @@
 
 `examples/cluster` 使用 Pitaya、NATS 和 etcd。客户端向网关发送 `echo.handle`，网关再调用后端的 `backend.echo.handle`。
 
-本机和内网部署共用 `app.NewCluster(cfg, clusterConfig, modules...)`。升级时，将旧的 `app.NewLocalCluster`、`app.NewPrivateCluster` 都替换为 `app.NewCluster`，将 `app.LocalClusterConfig` 替换为 `app.ClusterConfig`。网关默认监听 `127.0.0.1:3250`；需要向局域网提供连接时，将 `cfg.Address` 设为网关实际的局域网 IP 和端口。NATS、etcd 的连接地址独立配置，接受回环或私网 IP。
+本机和内网部署共用 `app.NewCluster(cfg, clusterConfig, modules...)`。网关默认监听 `127.0.0.1:3250`；需要向局域网提供连接时，将 `cfg.Address` 设为网关实际的局域网 IP 和端口。NATS、etcd 的连接地址独立配置，使用回环或私网 IP 字面量，当前不接受服务 DNS 名。
 
 ## 脚本运行
 

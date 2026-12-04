@@ -14,9 +14,21 @@ sequenceDiagram
     opt 登录时已有 game 归属
         G->>B: 向原 game 关联新连接
     end
-    G-->>C: 目录检查与必要的旧连接处理完成，返回 Login 响应
-    C->>G: 查询目录、选择角色并 Enter
-    G->>B: 关联连接、进入角色
+    G->>A: 核对当前账号绑定
+    G-->>C: 处理旧连接后返回 LoginRep
+    C->>G: Account.ListZones
+    G->>A: 取区服和此账号已有的角色
+    A-->>G: 区服及角色摘要
+    G-->>C: ListZonesRep
+    opt 玩家显式建角
+        C->>G: Roles.Create
+        G->>A: 创建角色基础档案
+        A-->>G: 返回角色资料
+        G-->>C: CreateRoleRep
+    end
+    C->>G: Player.Enter
+    G->>A: 检查进入资格，必要时选择或创建角色档案
+    G->>B: 关联负责的 game，进入角色
     B-->>G: 当前角色状态
     G-->>C: Enter 响应
     C->>G: 普通业务请求
@@ -25,7 +37,7 @@ sequenceDiagram
     G-->>C: 返回结果
 ```
 
-上图按阶段展示模板的一次登录。`App.Login` 用账号服务校验凭据，验证成功后绑定当前 Session。随后网关调用 `ConnectionManager.ConfirmBackendBindings`，让 account 确认这条连接。如果玩家已有 game 归属，也会请原 game 确认。已登录接口通过 `app.HandleRequest` 检查当前连接，后端的受保护 Remote 检查业务身份，项目还会核对账号、角色和当前分配。[身份传递](../implementation/service-identity-guide.md)
+上图是首次登录到进入角色的常见路径。`App.Login` 调用项目提供的验证函数，模板的 gateway 用该函数向 account 验证凭据，成功后才绑定当前 Session。随后网关调用 `ConnectionManager.ConfirmBackendBindings`，让 account 确认这条连接。如果玩家已有 game 归属，也会请原 game 确认。已登录接口通过 `app.HandleRequest` 检查当前连接，后端的受保护 Remote 检查业务身份，项目还会核对账号、角色和当前分配。[身份传递](../implementation/service-identity-guide.md)
 
 ## 重连与断线
 

@@ -1,6 +1,6 @@
 # 状态保存与扩容
 
-模板中的玩家、账号和公共 Boss 都由指定进程持有在线状态。Pitaya 提供当前发现的节点列表，`placement.Registry` 把业务范围、节点 ID 和本次分配编号存在独立的 etcd 键中。MySQL 保存项目业务数据。
+模板中的玩家、账号和公共 Boss 都由指定进程持有在线状态。Pitaya 提供当前发现的节点列表，`placement.Registry` 把业务范围、节点 ID 和本次分配编号存在独立的 etcd 键中。MySQL 保存项目业务数据。模板由 account 创建角色基础档案；game 首次进入该角色时初始化玩法数据，以后进入时再恢复组件。
 
 ## 首次进入和再次进入
 
@@ -13,6 +13,7 @@ flowchart TD
     Reserve --> Claim["用候选编号条件登记归属"]
     Claim -->|取得本次分配| Load["关联连接，进入角色时从 DB 加载"]
     Claim -->|已有其他负责人| Existing["退还预留，返回实际负责人"]
+    Directed --> Load
     Load --> Ready["恢复组件后开放玩家请求"]
 ```
 

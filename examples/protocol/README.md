@@ -45,7 +45,7 @@ if err = application.ConfigureProtocol(catalog, map[string]string{"Greeting": cf
 
 `protocol` 是示例生成包。所有使用该目录的进程都应把 `Greeting` 映射到负责它的同一个服务类型。启动时，框架核对分配给本进程的方法是否已注册，并检查大小写及请求、响应类型；远端进程的部署版本要由项目保证。
 
-正式业务示例见平级 ht_server_game_template/servers/gateway/internal/handler；生成与协议接入见模板 docs/development.md。
+实际的客户端接口见[游戏模板的网关处理器](https://github.com/haihhhhh/ht_server_game_template/tree/master/servers/gateway/internal/handler)，增加业务协议的步骤见[模板开发指南](https://github.com/haihhhhh/ht_server_game_template/blob/master/docs/development.md)。
 
 启用协议目录后，解码器将客户端的数字编号转换为 Pitaya 组件路由，响应编码器为目录中登记的消息加上两字节大端编号。推送由消息类型确定编号；接收端用相同目录解码。内部 RPC 使用自己的消息类型。字符串路由也可以分发，但未登记的响应类型会原样返回，客户端若按数字协议解码，应先将该类型列入目录。
 
@@ -87,7 +87,7 @@ sh scripts/Generate-Protocol.sh
 - 安装入口将 protoc 复制到项目内，并构建项目固定的插件；已有匹配插件时复用。缺失 Go 依赖默认按本机代理设置下载；添加 `-offline` 只使用已缓存模块。不会自动下载 Go 工具链或升级运行库。
 - 两个平台使用 tools/protocol 中的同一份 Go 工具处理版本校验和生成。脚本自动切换到项目根目录，不改父终端 PATH。
 - 修改 schema/*.proto 后运行 Generate-Protocol。生成说明性注释统一为中文，保留生成标记、版本与 Deprecated 标记。命令行 libprotoc 25.1 与生成头中的 v4.25.1 对应同一编译器。
-- 不拉取仓库、不批量删除旧文件。删除协议时自行移除 generated/ 中对应 .pb.go；删除字段时 reserved 旧编号及名称，不复用。只提交 .proto 和生成工具；业务处理函数放在手写文件中，generated/ 中不放手写代码。
+- 不拉取仓库、不批量删除旧文件。删除协议时自行移除 `generated/` 中对应的 `.pb.go`。某个业务消息内部删除 Protobuf 字段时，用 `reserved` 保留旧字段号和名称，避免同类消息误读。这与业务消息在目录中的编号是两回事；调整目录编号后，客户端和服务端要使用同一版目录。只提交 .proto 和生成工具；业务处理函数放在手写文件中，generated/ 中不放手写代码。
 
 ## 用 Greeting.Hello 接收和发起服务间 RPC
 
